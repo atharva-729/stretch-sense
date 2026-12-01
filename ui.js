@@ -79,21 +79,24 @@
     o.start(t); o.stop(t + ms / 1000 + 0.02);
   }
 
+  // Spoken cue (so you don't have to look at the screen). Unlocked on iPhone by the first call from a tap.
+  function say(text) { try { const u = new SpeechSynthesisUtterance(text); u.rate = 1.05; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {} }
+
   // ---------- countdown + recording, in the full-screen overlay ----------
   // Needs the overlay markup (#overlay #ovTop #ovPrompt #ovHint #ovCount #ovBar #ovStop). Resolves to a recording or null.
   let cancelled = false;
   const sleep = (ms) => new Promise((r) => setTimeout(r, FAST ? Math.min(ms, 5) : ms));
   function bindOverlay() { $("ovStop").addEventListener("click", () => { cancelled = true; }); }
-  async function record({ move, variant, kind, top, prompt, hint, extra = {} }) {
+  async function record({ move, variant, kind, top, prompt, hint, extra = {}, durationS = CFG.DURATION_S, countdownS = CFG.COUNTDOWN_S }) {
     cancelled = false;
     const close = () => { buf = null; $("overlay").classList.add("hidden"); return null; };
     $("overlay").classList.remove("hidden");
     $("ovTop").textContent = top; $("ovPrompt").textContent = prompt; $("ovHint").textContent = hint || ""; $("ovBar").style.width = "0%";
-    for (let k = CFG.COUNTDOWN_S; k > 0; k--) { if (cancelled) return close(); $("ovCount").textContent = k; beep(660, 120); await sleep(1000); }
+    for (let k = countdownS; k > 0; k--) { if (cancelled) return close(); $("ovCount").textContent = k; if (k <= 3) beep(660, 120); await sleep(1000); }
     if (cancelled) return close();
     $("ovCount").textContent = "GO"; beep(990, 300);
     buf = [];
-    const t0 = performance.now(), dur = CFG.DURATION_S * 1000;
+    const t0 = performance.now(), dur = durationS * 1000;
     while (performance.now() - t0 < (FAST ? 10 : dur)) {
       if (cancelled) return close();
       $("ovCount").textContent = Math.ceil((dur - (performance.now() - t0)) / 1000);
@@ -103,10 +106,10 @@
     let samples = buf; buf = null;
     beep(990, 120); setTimeout(() => beep(1320, 200), 160);
     $("overlay").classList.add("hidden");
-    if (SIM) samples = root.Synth.make(move, variant, Math.floor(Math.random() * 1e6)).samples;
+    if (SIM) samples = root.Synth.make(move, variant, Math.floor(Math.random() * 1e6), durationS).samples;
     if (samples.length < CFG.RATE) { alert(`Only ${samples.length} motion readings came in. Is motion access allowed?`); return null; }
     return { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, move, variant, kind,
-      t: new Date().toISOString(), ua: navigator.userAgent, durationS: CFG.DURATION_S, ...extra, samples };
+      t: new Date().toISOString(), ua: navigator.userAgent, durationS, ...extra, samples };
   }
 
   // ---------- plot: series [{y, c}], optional marker indexes ----------
@@ -147,5 +150,5 @@
     try { const q = root.qrcode(0, "M"); q.addData(location.href.split("#")[0]); q.make(); document.getElementById("qrSvg").innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); box.classList.remove("hidden"); } catch {}
   })();
 
-  root.StretchUI = { $, uploadUrl, SIM, FAST, store, loadRepoRefs, enableSensors, sensorStatus, beep, bindOverlay, record, plot, download, stamp, pack, fmt };
+  root.StretchUI = { $, uploadUrl, say, SIM, FAST, store, loadRepoRefs, enableSensors, sensorStatus, beep, bindOverlay, record, plot, download, stamp, pack, fmt };
 })(typeof self !== "undefined" ? self : this);

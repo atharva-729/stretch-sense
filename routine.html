@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Stretch Routine</title>
+<link rel="stylesheet" href="phone.css">
+<style>
+  .steps td { padding:5px 0; } .steps td:last-child { text-align:right; font-weight:700; }
+  .total { font-size:56px; font-weight:800; line-height:1; }
+</style>
+</head>
+<body>
+  <h1>Stretch Routine</h1>
+  <div class="sub"><span id="plan"></span> <a href="index.html">Home</a></div>
+
+  <div id="intro" class="card">
+    <p style="margin-top:0">Every move for <b id="secTxt">20</b> s, one after another, then the whole round again. A voice and beeps tell you what's next, so you don't need to watch the screen. Each move is scored as you go.</p>
+    <button id="enable" class="primary">Enable sensors</button>
+    <div id="introWarn" class="small bad" style="margin-top:8px"></div>
+    <div id="qrHere" class="hidden" style="text-align:center; margin-top:12px">
+      <div class="small">On a laptop? Motion sensors are on the phone. Scan this with the phone camera:</div>
+      <div id="qrSvg" style="background:#fff; border-radius:12px; padding:8px; width:200px; margin:10px auto"></div>
+    </div>
+  </div>
+
+  <div id="main" class="hidden">
+    <div class="card">
+      <table class="steps" id="list"></table>
+      <button id="start" class="primary" style="margin-top:10px">Start routine</button>
+      <div class="small" id="sensorInfo" style="margin-top:8px">–</div>
+      <div class="small" id="refInfo"></div>
+    </div>
+    <div id="summary" class="card hidden">
+      <div class="lbl">Routine score</div>
+      <div class="total" id="total">–</div>
+      <div class="small" id="totalSub"></div>
+      <table class="matrix" id="sumTable" style="margin-top:10px"></table>
+      <div class="row"><button id="copy">Copy as Markdown</button><a href="lab.html" style="flex:1"><button>Open in the lab</button></a></div>
+      <textarea id="mdOut" class="hidden" readonly></textarea>
+    </div>
+  </div>
+
+  <div id="overlay" class="overlay hidden">
+    <div class="small" id="ovTop" style="text-align:center"></div>
+    <div class="prompt" id="ovPrompt"></div>
+    <div class="hint" id="ovHint"></div>
+    <div class="count" id="ovCount"></div>
+    <div class="pbar"><i id="ovBar"></i></div>
+    <button id="ovStop">Stop routine</button>
+  </div>
+
+<script src="stretch-core.js"></script>
+<script src="tests/synth.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="ui.js"></script>
+<script>
+(() => {
+  const U = StretchUI, $ = U.$, S = StretchCore;
+  // ---- routine settings ----
+  const SECONDS = 20, SETS = 2, READY_S = 6; // per move, rounds, get-ready time between moves (to change grip)
+  const STEPS = [];
+  for (let set = 1; set <= SETS; set++) for (const m of S.MOVES) STEPS.push({ set, move: m.id });
+  const mins = Math.ceil((STEPS.length * (SECONDS + READY_S)) / 60);
+  $("plan").textContent = `${S.MOVES.length} moves × ${SECONDS} s × ${SETS} sets, about ${mins} min.`;
+  $("secTxt").textContent = SECONDS;
+
+  let recs = U.store.load(), refs = {}, results = [];
+  U.loadRepoRefs().then((r) => {
+    const ids = new Set(), all = [...r.refs, ...recs.filter((x) => x.kind === "reference")].filter((x) => !ids.has(x.id) && ids.add(x.id));
+    refs = S.buildReferences(all);
+    const missing = S.MOVES.filter((m) => !refs[m.id]).map((m) => m.name);
+    $("refInfo").textContent = missing.length ? `No references yet for: ${missing.join(", ")} (scored on range and rhythm only).` : "Scored against the trainer's references.";
+  });
+  function renderList() {
+    $("list").innerHTML = S.MOVES.map((m) => {
+      const sc = (set) => { const r = results.find((x) => x.move === m.id && x.set === set); return r ? r.total : "–"; };
+      return `<tr><td>${m.name}<div class="small">${m.grip}</div></td><td>${Array.from({ length: SETS }, (_, i) => sc(i + 1)).join(" · ")}</td></tr>`;
+    }).join("");
+  }
+  renderList();
+
+  if (!window.isSecureContext && !U.SIM) $("introWarn").textContent = "This page isn't on HTTPS: motion sensors will be blocked. Use the GitHub Pages URL.";
+  if (U.SIM) $("enable").textContent = "Start (SIM mode, synthetic motion)";
+  $("enable").addEventListener("click", async () => {
+    const r = await U.enableSensors();
+    if (!r.ok) { $("introWarn").textContent = r.msg; return; }
+    $("intro").classList.add("hidden"); $("main").classList.remove("hidden");
+    setInterval(() => ($("sensorInfo").innerHTML = U.sensorStatus()), 1000);
+  });
+
+  U.bindOverlay();
+  $("start").addEventListener("click", async () => {
+    results = []; renderList(); $("summary").classList.add("hidden");
+    const routine = `routine-${Date.now().toString(36)}`;
+    U.say(`Starting. ${S.MOVES.length} moves, ${SECONDS} seconds each, ${SETS} sets.`);
+    for (const [i, st] of STEPS.entries()) {
+      const m = S.MOVE[st.move], last = results[results.length - 1];
+      U.say(`${i === 0 ? "First" : "Next"}: ${m.name.replace(/\(.*\)/, "")}. ${m.grip}.`);
+      const rec = await U.record({ move: st.move, variant: "good", kind: "attempt", durationS: SECONDS, countdownS: READY_S,
+        top: `Set ${st.set} of ${SETS} · move ${i % S.MOVES.length + 1} of ${S.MOVES.length}${last ? ` · last: ${S.MOVE[last.move].name} ${last.total}` : ""}`,
+        prompt: m.how, hint: `Hold: ${m.grip}`, extra: { routine, set: st.set } });
+      if (!rec) { U.say("Routine stopped."); break; }
+      recs.push(rec); U.store.save(recs);
+      const res = S.score(rec, st.move, refs);
+      results.push({ move: st.move, set: st.set, total: res.total, reps: res.A ? res.A.reps : 0 });
+      renderList();
+    }
+    if (!results.length) return;
+    const avg = Math.round(results.reduce((a, r) => a + r.total, 0) / results.length);
+    U.say(`Done. Your routine score is ${avg}.`);
+    $("summary").classList.remove("hidden");
+    $("total").textContent = avg;
+    $("totalSub").textContent = `average of ${results.length} moves`;
+    const cell = (id, set) => results.find((x) => x.move === id && x.set === set);
+    $("sumTable").innerHTML = `<tr><th>move</th>${Array.from({ length: SETS }, (_, i) => `<th>set ${i + 1}</th>`).join("")}</tr>` +
+      S.MOVES.map((m) => `<tr><td>${m.name}</td>${Array.from({ length: SETS }, (_, i) => { const c = cell(m.id, i + 1); return `<td>${c ? `${c.total} <span class="small">(${c.reps} reps)</span>` : "–"}</td>`; }).join("")}</tr>`).join("");
+    $("copy").onclick = async () => {
+      const md = `| move | ${Array.from({ length: SETS }, (_, i) => `set ${i + 1}`).join(" | ")} |\n|---|${"---|".repeat(SETS)}\n` +
+        S.MOVES.map((m) => `| ${m.id} | ${Array.from({ length: SETS }, (_, i) => { const c = cell(m.id, i + 1); return c ? `${c.total} (${c.reps} reps)` : "–"; }).join(" | ")} |`).join("\n") + `\n\nRoutine score: ${avg}`;
+      $("mdOut").classList.remove("hidden"); $("mdOut").value = md;
+      try { await navigator.clipboard.writeText(md); $("copy").textContent = "Copied"; } catch {}
+    };
+    $("summary").scrollIntoView({ behavior: "smooth" });
+  });
+})();
+</script>
+</body>
+</html>

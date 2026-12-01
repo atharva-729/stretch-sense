@@ -8,9 +8,9 @@
 <style>
   body { max-width:760px; margin:0 auto; user-select:auto; -webkit-user-select:auto; }
   h1 { font-size:28px; margin-top:10px; }
-  .pair { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-  @media (max-width:560px) { .pair { grid-template-columns:1fr; } }
-  .qr { background:#fff; border-radius:12px; padding:10px; width:220px; max-width:100%; margin:10px auto; }
+  .pair { display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; }
+  @media (max-width:760px) { .pair { grid-template-columns:1fr; } }
+  .qr { background:#fff; border-radius:12px; padding:10px; width:190px; max-width:100%; margin:10px auto; }
   .qr svg { display:block; width:100%; height:auto; }
   .url { font-size:12px; color:var(--dim); word-break:break-all; text-align:center; }
   .big { display:block; text-decoration:none; }
@@ -31,6 +31,11 @@
         <div class="qr" id="qrTrainer"></div><div class="url" id="urlTrainer"></div>
       </div>
       <div class="card" style="text-align:center">
+        <div class="lbl">3 · Routine</div>
+        <div class="small">every move 20 s, 2 sets, back to back</div>
+        <div class="qr" id="qrRoutine"></div><div class="url" id="urlRoutine"></div>
+      </div>
+      <div class="card" style="text-align:center">
         <div class="lbl">2 · Lab</div>
         <div class="small">anyone tries a move and gets a score</div>
         <div class="qr" id="qrLab"></div><div class="url" id="urlLab"></div>
@@ -43,6 +48,8 @@
     <div class="small" style="margin:6px 2px 14px">Someone who knows the moves does each one 3 times. Do this first.</div>
     <a class="big" href="lab.html"><button class="primary">2 · Lab: try a move, get a score</button></a>
     <div class="small" style="margin:6px 2px 14px">Pick a move, 3-2-1, do it for 10 s, see the score and its breakdown.</div>
+    <a class="big" href="routine.html"><button class="primary">3 · Routine: every move 20 s, 2 sets</button></a>
+    <div class="small" style="margin:6px 2px 14px">All moves back to back with a voice telling you what's next, scored as you go.</div>
   </div>
 
   <div class="card">
@@ -51,6 +58,7 @@
       <li><b>Open it on a phone.</b> On a laptop, scan the QR code with the phone camera.</li>
       <li><b>Trainer</b> page: tap Enable sensors, record each move 3 times, tap Export reference pack.</li>
       <li><b>Lab</b> page: tap Enable sensors, pick a move, tap Record, do the move when it beeps "go".</li>
+      <li><b>Routine</b> page: tap Enable sensors, then Start routine. Every move 20 s, 2 sets, about 6 minutes.</li>
       <li>No trainer references yet? The lab still works: it scores range and rhythm against default values and says so.</li>
     </ol>
   </div>
@@ -67,7 +75,7 @@
   };
   if (!isPhone || location.search.includes("qr")) {
     document.getElementById("desktop").classList.remove("hidden");
-    show("Trainer", "trainer.html"); show("Lab", "lab.html");
+    show("Trainer", "trainer.html"); show("Lab", "lab.html"); show("Routine", "routine.html");
   }
 </script>
 </body>

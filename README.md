@@ -9,6 +9,7 @@
 On the phone you get two buttons:
 - **Trainer**: record each move 3 times. This sets what counts as correct.
 - **Lab**: try a move and get a score.
+- **Routine**: every move for 20 s, back to back, 2 sets (about 6 minutes). A voice says what's next and each move is scored as you go.
 
 On a laptop, the same address shows QR codes for both pages.
 
@@ -85,6 +86,7 @@ All weights and thresholds are in `CONFIG` at the top of [`stretch-core.js`](str
 | File | What |
 |---|---|
 | `lab.html` | The Stretch Lab page (recorder, plots, scorer, test matrix, export and import) |
+| `routine.html` | Guided routine: every move 20 s in series, 2 sets, with spoken cues and a score summary (settings at the top of its script) |
 | `trainer.html` | Guided reference recording with a quality check per take, and reference pack export |
 | `ui.js` | Code shared by both pages: sensors, countdown recorder, beeps, plots, storage, export |
 | `stretch-core.js` | Preprocessing, reps, DTW and scoring. Pure functions with one `CONFIG` block |
