@@ -15,7 +15,7 @@ The same address looks different on a laptop and on a phone. The laptop has no m
 | **Trainer** | A separate QR for the trainer's phone, the routine settings (seconds per move, sets, which moves), who's doing what right now, and the **leaderboard**. |
 
 **Phone**
-- **Scanned the Room QR:** type your name, see the moves once (first-time walkthrough, with a skip), then Start routine. A voice says each move, and the stick figure shows it during the get-ready. Your score on the phone is **how well you did against the trainer's takes**.
+- **Scanned the Room QR:** type your name, see the moves once (first-time walkthrough with short videos, with a skip), then Start routine. A voice says each move, and its video plays during the get-ready. Your score on the phone is **how well you did against the trainer's takes**.
 - **Scanned the Trainer QR:** record each move 3 times. Kept takes go to the room straight away, and the routine settings can be changed here too.
 - **Opened the address directly:** every tab (Routine, Try a move, Trainer, Data), on its own without a room. This is for testing the scorer.
 
@@ -23,7 +23,7 @@ The same address looks different on a laptop and on a phone. The laptop has no m
 
 Rooms use a free public message relay (HiveMQ, the same approach as desk-band). There's no server of our own. What goes through it: names, scores and the trainer's reference summaries, never raw motion. Use first names or nicknames.
 
-The version label at the bottom of the page (currently **v9**) shows which version you have. Old links (`lab.html`, `trainer.html`, `routine.html`) open the matching phone tab.
+The version label at the bottom of the page (currently **v10**) shows which version you have. Old links (`lab.html`, `trainer.html`, `routine.html`) open the matching phone tab.
 
 ## How to use it
 
@@ -95,7 +95,7 @@ All weights and thresholds are in `CONFIG` at the top of [`stretch-core.js`](str
 |---|---|
 | `index.html` + `app.js` | The whole app on one page. Phone: Routine, Try a move, Trainer and Data tabs |
 | `laptop.js` | The laptop screen: Room tab (join QR, stick figures) and Trainer tab (trainer QR, settings, live progress, leaderboard) |
-| `figures.js` | Stick-figure animations of every move, drawn in code |
+| `figures.js` | Move guides: stock videos for overhead reach, shoulder roll, side bend and arm circles (`media/moves/`, see `CREDITS.md`); stick figures drawn in code for torso twist and stand up |
 | `room.js`, `relay.js` | Rooms over a public MQTT relay (relay copied from desk-band, plus retained messages) |
 | `lab.html`, `trainer.html`, `routine.html` | Redirects to the matching tab (old links and QR codes keep working) |
 | `ui.js` | Shared helpers: sensors, countdown recorder, beeps, plots, storage, export |

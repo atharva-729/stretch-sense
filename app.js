@@ -162,7 +162,7 @@
     if (wStop) wStop();
     $("wStep").textContent = `First time? The moves, ${wIdx + 1} of ${ms.length}`;
     $("wName").textContent = m.name; $("wHow").innerHTML = `<b>Hold:</b> ${m.grip}<br><b>Do:</b> ${m.how}`;
-    wStop = StickFigure.play($("wFig"), m.id);
+    wStop = StickFigure.guide($("wFig"), m.id);
     $("wBack").disabled = wIdx === 0;
     $("wNext").textContent = wIdx >= ms.length - 1 ? "Got it" : "Next";
   }
@@ -183,7 +183,7 @@
   function renderPickers() {
     const m = S.MOVE[move];
     if (tryStop) tryStop();
-    if (tab === "try") tryStop = StickFigure.play($("tryFig"), move);
+    if (tab === "try") tryStop = StickFigure.guide($("tryFig"), move);
     $("moveInfo").innerHTML = `<b>Hold:</b> ${m.grip}<br><b>Do:</b> ${S.VARIANTS.find((v) => v.id === variant).prompt(m)}<br>Judged on: ${
       { tilt: "tilt of the phone (gravity direction)", twist: "twisting (integrated rotation rate)", lift: "up/down speed (standing up)" }[m.signal]}`;
     for (const b of $("variant").children) b.classList.toggle("on", b.dataset.v === variant);

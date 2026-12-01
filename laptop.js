@@ -51,9 +51,9 @@
   let stops = [];
   function playFigs() {
     stops.forEach((f) => f()); stops = [];
-    $("lFigs").innerHTML = cfg.moves.map((id, i) => { const m = S.MOVE[id]; return `<div class="card"><canvas id="lf-${id}"></canvas><b>${i + 1}. ${m.name}</b><div class="small">${m.grip} · ${m.how}</div></div>`; }).join("");
+    $("lFigs").innerHTML = cfg.moves.map((id, i) => { const m = S.MOVE[id]; return `<div class="card"><div class="lfig" id="lf-${id}"></div><b>${i + 1}. ${m.name}</b><div class="small">${m.grip} · ${m.how}</div></div>`; }).join("");
     if ($("l-room").classList.contains("hidden")) return;
-    for (const id of cfg.moves) stops.push(StickFigure.play($("lf-" + id), id));
+    for (const id of cfg.moves) stops.push(StickFigure.guide($("lf-" + id), id));
   }
 
   // ---- trainer tab ----

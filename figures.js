@@ -95,5 +95,25 @@
     return () => { alive = false; cancelAnimationFrame(raf); };
   }
 
-  root.StickFigure = { play, draw, PERIOD };
+  // Real stock video for the moves that a 2D figure can't show well (Pexels, see CREDITS.md). Others use the figure.
+  const VIDEO = { overhead_reach: "media/moves/overhead_reach.mp4", shoulder_roll_chest: "media/moves/shoulder_roll_chest.mp4",
+    side_bend: "media/moves/side_bend.mp4", arm_circles: "media/moves/arm_circles.mp4" };
+  // Show the guide for a move inside a box (a div): looping silent video, or the stick figure. Returns a stop function.
+  function guide(box, move) {
+    box.innerHTML = "";
+    if (!move) return () => {};
+    if (VIDEO[move]) {
+      const v = document.createElement("video");
+      v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true;
+      v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("preload", "auto");
+      v.src = VIDEO[move]; box.appendChild(v);
+      const p = v.play(); if (p && p.catch) p.catch(() => {});
+      return () => { try { v.pause(); } catch {} box.innerHTML = ""; };
+    }
+    const c = document.createElement("canvas"); box.appendChild(c);
+    const stop = play(c, move);
+    return () => { stop(); box.innerHTML = ""; };
+  }
+
+  root.StickFigure = { play, draw, guide, PERIOD, VIDEO };
 })(typeof window !== "undefined" ? window : globalThis);

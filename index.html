@@ -18,8 +18,11 @@
   .checks td { padding:4px 0; } .checks td:first-child { width:28px; font-size:16px; } .checks td:last-child { text-align:left; }
   .verdict { font-size:20px; font-weight:800; margin:4px 0 8px; }
   .intro { color:var(--dim); font-size:13px; margin:2px 2px 8px; }
-  canvas.fig { width:180px; height:180px; display:block; margin:0 auto; }
-  #ovFig { width:200px; height:200px; display:block; margin:6px auto; }
+  /* move guides: a looping video or a stick figure inside a fixed-height box */
+  .fig { height:230px; display:flex; justify-content:center; margin:6px auto; }
+  .fig > video, .fig > canvas { height:100%; display:block; border-radius:12px; background:#181a21; }
+  .fig > canvas { aspect-ratio:1; }
+  #ovFig { height:240px; }
   #ovFig:not(.hidden) ~ .count { font-size:72px; margin:6px 0; }
   .roomline { font-size:12px; padding:6px 10px; border-radius:10px; background:var(--panel); border:1px solid var(--line); margin:6px 0; }
   .roomline.ok { color:var(--ok); } .roomline.warn { color:var(--warn); }
@@ -35,7 +38,8 @@
   .bigqr { background:#fff; border-radius:16px; padding:14px; width:300px; margin:12px auto; } .bigqr svg { display:block; width:100%; height:auto; }
   .url { font-size:12px; color:var(--dim); word-break:break-all; text-align:center; user-select:text; }
   .figs { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; }
-  .figs .card { text-align:center; margin:0; } .figs canvas { width:100%; height:200px; display:block; }
+  .figs .card { text-align:center; margin:0; }
+  .lfig { height:250px; display:flex; justify-content:center; } .lfig > video, .lfig > canvas { height:100%; display:block; border-radius:10px; } .lfig > canvas { aspect-ratio:1; }
   .figs b { display:block; margin-top:4px; } .figs .small { min-height:32px; }
   table.board { font-size:15px; } table.board th { color:var(--dim); font-weight:500; text-align:left; padding:6px 4px; font-size:12px; }
   table.board td { padding:7px 4px; text-align:left; border-top:1px solid var(--line); } table.board td.n { text-align:right; font-variant-numeric:tabular-nums; }
@@ -69,7 +73,7 @@
         </div>
         <div id="rWalk" class="card hidden">
           <div class="lbl" id="wStep"></div>
-          <canvas class="fig" id="wFig"></canvas>
+          <div class="fig" id="wFig"></div>
           <div style="text-align:center"><b id="wName" style="font-size:18px"></b></div>
           <div class="small" style="text-align:center; margin-top:4px" id="wHow"></div>
           <div class="row"><button id="wBack">Back</button><button id="wNext" class="primary">Next</button></div>
@@ -98,7 +102,7 @@
         <div class="card">
           <div class="lbl">Move</div>
           <select id="move"></select>
-          <canvas class="fig" id="tryFig" style="margin-top:8px"></canvas>
+          <div class="fig" id="tryFig"></div>
           <div class="small" id="moveInfo" style="margin-top:6px"></div>
           <div class="lbl" style="margin-top:10px">How</div>
           <div class="seg" id="variant"></div>
@@ -199,7 +203,7 @@
           <div class="small" style="margin-top:4px">Hold the phone in your right hand, screen facing you. A voice tells you each move.</div>
         </div>
         <div>
-          <div class="lbl" style="margin-bottom:8px">The moves (mirror view: copy what you see; the blue arm holds the phone)</div>
+          <div class="lbl" style="margin-bottom:8px">The moves. Mirror view: copy what you see. Keep the phone in your hand as each caption says.</div>
           <div class="figs" id="lFigs"></div>
         </div>
       </div>
@@ -239,11 +243,11 @@
     </section>
   </div>
 
-  <div class="small" style="text-align:center; margin-top:14px">v9 · rooms, leaderboard, stick figures</div>
+  <div class="small" style="text-align:center; margin-top:14px">v10 · move videos · <span style="opacity:.7">move videos by Maksim Goncharenok on Pexels</span></div>
 
   <div id="overlay" class="overlay hidden">
     <div class="small" id="ovTop" style="text-align:center"></div>
-    <canvas id="ovFig" class="hidden"></canvas>
+    <div id="ovFig" class="fig hidden"></div>
     <div class="prompt" id="ovPrompt"></div>
     <div class="hint" id="ovHint"></div>
     <div class="count" id="ovCount"></div>

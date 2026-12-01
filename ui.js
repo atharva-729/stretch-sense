@@ -91,7 +91,7 @@
     cancelled = false;
     // stick figure of the move, playing through the get-ready and the recording (if the page has #ovFig)
     const fig = $("ovFig"); let stopFig = null;
-    if (fig) { fig.classList.toggle("hidden", !figure); if (figure && root.StickFigure) stopFig = root.StickFigure.play(fig, figure); }
+    if (fig) { fig.classList.toggle("hidden", !figure); if (figure && root.StickFigure) stopFig = root.StickFigure.guide(fig, figure); }
     const close = () => { buf = null; if (stopFig) stopFig(); $("overlay").classList.add("hidden"); return null; };
     $("overlay").classList.remove("hidden");
     $("ovTop").textContent = top; $("ovPrompt").textContent = prompt; $("ovHint").textContent = hint || ""; $("ovBar").style.width = "0%";
