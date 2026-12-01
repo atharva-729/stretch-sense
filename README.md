@@ -2,9 +2,12 @@
 
 ## ▶ Start here: scan with your phone
 
-<img src="qr.svg" width="180" alt="QR code for the Stretch Sense site">
+| Start page (all pages) | Routine (straight in) |
+|---|---|
+| <img src="qr.svg" width="170" alt="QR code for the start page"> | <img src="qr-routine.svg" width="170" alt="QR code for the routine"> |
+| **https://atharva-729.github.io/stretch-sense/** | **https://atharva-729.github.io/stretch-sense/routine.html** |
 
-**https://atharva-729.github.io/stretch-sense/**
+The start page shows a version label at the bottom (currently **v7 · routine**). If you see an older label or no label, the phone is showing a cached copy: reload the page, or wait a few minutes after a push.
 
 On the phone you get two buttons:
 - **Trainer**: record each move 3 times. This sets what counts as correct.
