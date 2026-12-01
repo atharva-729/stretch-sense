@@ -9,14 +9,15 @@ Source: `tests/refs-report.html`. Each take is scored against the trainer's **ot
 | move | takes | reps per take | range per take | take vs other take (score) | verdict |
 |---|---|---|---|---|---|
 | overhead_reach | 2 | 2, 2 | 166°, 160° | 97, 97 | consistent |
-| shoulder_roll_chest | 2 | 7, 6 | 78°, 85° | 92, 91 | consistent |
-| torso_twist | 2 | 2, 2 | 290°, 297° (integrated gyro) | 97, 97 | consistent |
-| side_bend | 2 | 1, 2 | 232°, 158° | 56, 53 | **takes disagree: re-record** |
+| shoulder_roll_chest | 2 | 7, 6 | 78°, 85° | 93, 91 | consistent |
+| torso_twist | 2 | 2, 2 | 290°, 297° (integrated gyro) | 100, 100 | consistent |
+| side_bend | 2 | 2, 2 | 232°, 158° | 100, 95 | consistent in rhythm and shape; take 1 bends much deeper to one side |
 | arm_circles | 2 | 5, 5 | 108°, 70° | 98, 93 | consistent |
 | stand_up | 1 | 3 | 1.34 m/s | – (needs a 2nd take) | needs more takes |
 
-- "Looks most like" picks the right move for 6 of 10 takes. With 2 takes per move it confuses torso twist with stand-up (stand-up has only one take) and side bend with overhead reach. More takes should help. A third take per move is the next step.
-- Mean pattern distance is 0.70 between takes of the same move and 1.13 between different moves. The moves are separable, but not by a wide margin.
+- "Looks most like" picks the right move for **9 of 10** takes. The miss is side bend take 2, which looks most like overhead reach: both are big tilts with the arm overhead.
+- Mean pattern distance is 0.51 between takes of the same move and 1.13 between different moves.
+- **Lopsided moves.** Side bend take 1 goes about 200° one way and about 30° the other. The first rule ("the recording starts at the low point") counted only 1 rep for it. Reps are now counted on whichever side has the big swings. The exception is overhead reach, which really does start low (arm at your side). A real person's stretch is rarely symmetric, so this matters for the group game too.
 
 ## Per move
 

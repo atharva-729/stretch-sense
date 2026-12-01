@@ -39,3 +39,4 @@ The person building the lab isn't a fitness expert, so the references are record
   - The gyro's weight in the pattern match was lowered (`GYRO_SCALE` 150 → 600). Same-move takes came out closer (mean DTW 0.70 vs 1.13 for other moves).
   - The tilt angle is unwrapped, so big side bends don't jump at ±180°. Tilt that keeps turning one way is treated as circles.
 - Pattern score is now relative: "as close as the trainer's own takes are to each other" scores 100. While a move has fewer than 2 takes, a fixed bar (`PATTERN_BAR`) stands in.
+- Rep peaks are counted on the side of the main signal with the bigger swings, not on whichever side the recording started. `overhead_reach` is the exception (`startsLow`). This fixed side bend take 1, which is lopsided.

@@ -47,10 +47,10 @@
   //   tilt  = angle of gravity along its main direction of change (degrees)
   //   twist = rotation angle about the main gyro axis, integrated rotation rate (degrees)
   //   lift  = up/down speed: linear acceleration along gravity, integrated, slow drift removed (m/s). One peak per stand-up.
-  // minPeriod: shortest believable time between two reps (s). expect: used only until references exist.
+  // minPeriod: shortest believable time between two reps (s). startsLow: the move starts at its low point (see mainSignal). expect: used only until references exist.
   const MOVES = [
     { id: "overhead_reach", name: "Overhead reach", grip: "Right hand", how: "Arm from your side to overhead and back, slowly",
-      signal: "tilt", minPeriod: 1.5, expect: { range: 150, period: 4 } },
+      signal: "tilt", minPeriod: 1.5, startsLow: true, expect: { range: 150, period: 4 } },
     { id: "shoulder_roll_chest", name: "Shoulder roll (phone on chest)", grip: "Phone pressed flat to the right side of your chest", how: "Roll your shoulders, about 1 roll per 2 s",
       signal: "tilt", minPeriod: 0.8, expect: { range: 10, period: 2 } },
     { id: "torso_twist", name: "Torso twist", grip: "Both hands, phone at chest", how: "Twist left and right",
@@ -226,9 +226,11 @@
         s = P.u.map((v) => Math.asin(Math.max(-1, Math.min(1, dot(v, e)))) * DEG);
       }
     }
-    // sign: make the start of the recording the "low" side, so a rep is a peak
-    const head = s.slice(0, Math.max(5, Math.round(0.5 * R)));
-    if (move.signal !== "lift" && mean(head) > median(s)) s = s.map((v) => -v);
+    // sign: put the big swings on the positive side, so a rep is a peak (a lopsided side bend, deep one way and
+    // shallow the other, then counts its deep bends). lift keeps its physical sign: up is positive.
+    // startsLow moves (overhead_reach: the arm starts at your side) use "the start of the recording is low" instead.
+    if (move.startsLow) { if (mean(s.slice(0, Math.round(0.5 * R))) > median(s)) s = s.map((v) => -v); }
+    else if (move.signal !== "lift") { const md = median(s); if (md - quantile(s, 0.05) > quantile(s, 0.95) - md) s = s.map((v) => -v); }
     return { s, axis };
   }
 
