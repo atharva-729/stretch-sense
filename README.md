@@ -1,57 +1,54 @@
 # Stretch Sense: detecting and scoring stretches from phone motion only
 
-## ▶ Start here: scan with your phone
+## ▶ Start here: one address, scan with your phone
 
-| Start page (all pages) | Routine (straight in) |
+<img src="qr.svg" width="180" alt="QR code for the Stretch Sense site">
+
+**https://atharva-729.github.io/stretch-sense/**
+
+It's one page. Tap **Enable sensors**, then pick a tab:
+
+| Tab | What it's for |
 |---|---|
-| <img src="qr.svg" width="170" alt="QR code for the start page"> | <img src="qr-routine.svg" width="170" alt="QR code for the routine"> |
-| **https://atharva-729.github.io/stretch-sense/** | **https://atharva-729.github.io/stretch-sense/routine.html** |
+| **Routine** (opens first) | The demo. Every move for 20 s, back to back, 2 sets (about 6 minutes). A voice says what's next, and each move is scored as you go. |
+| **Try a move** | One move for 10 s, then the score with its breakdown and plots. Includes the fakes (shake, still, half range, too fast). |
+| **Trainer** | The trainer records each move 3 times. Export, then Upload, and every phone scores against those takes. |
+| **Data** | The references, the test matrix, every saved recording, and export/import. |
 
-The start page shows a version label at the bottom (currently **v7 · routine**). If you see an older label or no label, the phone is showing a cached copy: reload the page, or wait a few minutes after a push.
+The version label at the bottom of the page (currently **v8 · one page**) shows which version you have. If it's older, reload. Old links (`lab.html`, `trainer.html`, `routine.html`) open the matching tab.
 
-On the phone you get two buttons:
-- **Trainer**: record each move 3 times. This sets what counts as correct.
-- **Lab**: try a move and get a score.
-- **Routine**: every move for 20 s, back to back, 2 sets (about 6 minutes). A voice says what's next and each move is scored as you go.
+## How to use it
 
-On a laptop, the same address shows QR codes for both pages.
+Everything is on one page: **https://atharva-729.github.io/stretch-sense/**. Tap **Enable sensors** once, then use the tabs.
 
+### Routine tab (the demo)
 
-## How to use the lab
+Tap **Start routine**. Every move runs for 20 s with 6 s in between to change grip, then the whole round runs again. A voice and beeps say what's next. At the end you get one routine score and a table of each move's score per set. Change the 20 s, 2 sets or 6 s in `ROUTINE` at the top of `app.js`.
 
-There are two pages:
+### Trainer tab (setting the references)
 
-- **Trainer** (`trainer.html`): someone who knows the moves records each one 3 times. Those takes become the references everyone is scored against.
-- **Lab** (`lab.html`): anyone records a move and gets a score with its breakdown.
-
-### Trainer: setting the references
-
-1. Open **https://atharva-729.github.io/stretch-sense/trainer.html** on your phone and tap **Enable sensors**.
-2. For each move, tap **Record take** and do the move the way you want people to do it. Do 3 takes per move. The takes don't have to be perfect, but they should be **the same each time**: same grip, same range, same pace.
-3. After each take a quick check compares it with your other takes: did you move, how many reps, range, tempo and shape. Tap **Keep**, or **Redo** if it got flagged.
-4. Tap **Export reference pack**, then **Upload it to the site**. That opens GitHub's upload page for `references/`: pick the file and tap **Commit changes**. That's the only step. Every phone that opens the site picks it up right away. (The site lists the folder itself, and a GitHub Action keeps `references/index.json` up to date as a fallback.) Without GitHub access, send the file to whoever runs the site, or load it on a phone with **Import JSON** in the lab.
-5. Check the takes: open `tests/refs-report.html` on the site. It scores each take against the trainer's other takes of that move and flags any move whose takes disagree.
+1. For each move, tap **Record take** and do the move the way you want people to do it, 3 times. The takes don't have to be perfect, but they should be **the same each time**: same grip, same range, same pace.
+2. After each take a quick check compares it with your other takes: moved, reps, range, tempo and shape. Tap **Keep**, or **Redo** if it got flagged.
+3. Tap **Export reference pack**, then **Upload it to the site**. That opens GitHub's upload page for `references/`: pick the file and tap **Commit changes**. That's the only step. Every phone picks it up right away. (The site lists the folder itself, and a GitHub Action keeps `references/index.json` up to date as a fallback.) Without GitHub access, send the file to whoever runs the site, or load it on a phone with **Import JSON** in the Data tab.
+4. To check the takes, open `tests/refs-report.html` on the site. It scores each take against the trainer's other takes and flags any move whose takes disagree.
 
 References from an iPhone work on Android and the other way round. Each recording's gravity sign is checked against the orientation angles and corrected.
 
-### Lab: trying moves
+### Try a move tab
 
-1. Open **https://atharva-729.github.io/stretch-sense/** on your phone. It needs HTTPS for the motion sensors.
-2. Tap **Enable sensors** and allow motion access. iPhone asks for this on a tap.
-3. Pick a **move** and a **How**: Good, Half range, Too fast, Shake or Still.
-4. (You can also record a reference here by ticking **Save as a reference**, but the trainer page is the guided way to do it.)
-5. Tap **Record**. You get a 3-2-1 countdown with beeps, then a 10 s recording, then a double beep at the end. The beeps mean you don't have to watch the screen.
-6. You then see the **score with its breakdown** (pattern, range, rhythm, smoothness), what it **looks most like**, and plots of the main signal (detected reps marked), gravity and rotation rate.
-7. **Export all as JSON** saves everything to a file. **Import JSON** loads a file back in. **Export references only** produces a file you can upload to `references/`.
-8. The **test matrix** card fills itself in as you record attempts and fakes. **Copy as Markdown** puts it straight into `FINDINGS.md`.
+Pick a **move** and a **How** (Good, Half range, Too fast, Shake or Still), then tap **Record**: 3-2-1, 10 s, then a double beep. You see the **score with its breakdown** (pattern, range, rhythm, smoothness), what it **looks most like**, and plots of the main signal (reps marked), gravity and rotation rate.
 
-On a laptop, `lab.html?sim` runs the whole page on synthetic motion with synthetic references. That's for trying out the UI only: it's not real data.
+### Data tab
+
+The references per move, the **test matrix** (mean score for each move and each way of doing it; **Copy as Markdown** for `FINDINGS.md`), every saved recording (tap one to see it in Try a move), and **Export / Import JSON**.
+
+On a laptop, `index.html?sim` runs the whole page on synthetic motion with synthetic references. That's for trying out the UI only: it's not real data.
 
 ---
 
 The bigger idea, for later, is a short group stretch break where everyone's movement drives something shared. Before building that, this repo answers a smaller question: **what can a phone held in the hand actually tell us about a stretch?**
 
-The lab records each stretch from the phone's motion sensors, shows what the signal looks like, and scores it with a simple, explainable scorer. The scorer answers two questions: did they do the move, and how well? **There is no camera, ever.** Phone-only sensing is private, doesn't fight a video call for the camera, and works anywhere.
+The app records each stretch from the phone's motion sensors, shows what the signal looks like, and scores it with a simple, explainable scorer. The scorer answers two questions: did they do the move, and how well? **There is no camera, ever.** Phone-only sensing is private, doesn't fight a video call for the camera, and works anywhere.
 
 ## Moves
 
@@ -88,10 +85,9 @@ All weights and thresholds are in `CONFIG` at the top of [`stretch-core.js`](str
 
 | File | What |
 |---|---|
-| `lab.html` | The Stretch Lab page (recorder, plots, scorer, test matrix, export and import) |
-| `routine.html` | Guided routine: every move 20 s in series, 2 sets, with spoken cues and a score summary (settings at the top of its script) |
-| `trainer.html` | Guided reference recording with a quality check per take, and reference pack export |
-| `ui.js` | Code shared by both pages: sensors, countdown recorder, beeps, plots, storage, export |
+| `index.html` + `app.js` | The whole app on one page: Routine, Try a move, Trainer and Data tabs |
+| `lab.html`, `trainer.html`, `routine.html` | Redirects to the matching tab (old links and QR codes keep working) |
+| `ui.js` | Shared helpers: sensors, countdown recorder, beeps, plots, storage, export |
 | `stretch-core.js` | Preprocessing, reps, DTW and scoring. Pure functions with one `CONFIG` block |
 | `phone.css` | Styling |
 | `references/` | Reference packs (JSON) from the trainer. Drop a file in and it counts. `index.json` is rebuilt by `.github/workflows/references-index.yml` |
@@ -116,7 +112,7 @@ chrome --headless=new --allow-file-access-from-files --dump-dom tests/test.html
 
 ## Open questions
 
-- Who records the references? The plan is a trainer, using `trainer.html`.
+- Who records the references? The plan is a trainer, using the Trainer tab.
 - Phone in hand or phone in pocket? That changes which moves are possible.
 - Should scoring be strict (correctness) or just "did you move" (participation)?
 - Are references from one person good enough, or does each person need calibration?
