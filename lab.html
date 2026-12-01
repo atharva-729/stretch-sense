@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Stretch Lab</title>
+<link rel="stylesheet" href="phone.css">
+</head>
+<body>
+  <h1>Stretch Lab</h1>
+  <div class="sub">Records a stretch from the phone's motion sensors and scores it. No camera. Everything stays on this phone.</div>
+
+  <div id="intro" class="card">
+    <p style="margin-top:0">Tap <b>Enable sensors</b> and allow motion access. On iPhone this needs a tap and HTTPS.</p>
+    <button id="enable" class="primary">Enable sensors</button>
+    <div id="introWarn" class="small bad" style="margin-top:8px"></div>
+  </div>
+
+  <div id="main" class="hidden">
+    <div class="card">
+      <div class="lbl">Move</div>
+      <select id="move"></select>
+      <div class="small" id="moveInfo" style="margin-top:6px"></div>
+      <div class="lbl" style="margin-top:10px">How</div>
+      <div class="seg" id="variant"></div>
+      <label class="chk"><input type="checkbox" id="asRef"> Save as a reference (a correct, careful recording)</label>
+      <button id="record" class="primary">Record (3-2-1, then <span id="durTxt">10</span> s)</button>
+      <div class="small" id="sensorInfo" style="margin-top:8px">–</div>
+    </div>
+
+    <div id="result" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px">
+        <div>
+          <div class="lbl" id="resTitle"></div>
+          <div class="score" id="resScore">–</div>
+          <div class="small" id="resSub"></div>
+        </div>
+        <div style="width:46%">
+          <div class="lbl">Score as</div>
+          <select id="scoreAs"></select>
+        </div>
+      </div>
+      <table class="parts" id="parts"></table>
+      <div class="small" id="looks" style="margin-top:6px"></div>
+      <div class="small bad" id="notes" style="margin-top:4px"></div>
+      <div class="lbl" style="margin-top:12px">Main signal, detected reps marked</div>
+      <div class="small" id="mainInfo"></div>
+      <canvas class="plot" id="pMain"></canvas>
+      <div class="lbl" style="margin-top:12px">Gravity x / y / z (m/s², low-passed)</div>
+      <canvas class="plot" id="pGrav"></canvas>
+      <div class="lbl" style="margin-top:12px">Rotation rate x / y / z (°/s)</div>
+      <canvas class="plot" id="pGyro"></canvas>
+      <div class="row">
+        <button id="toggleRef">Use as reference</button>
+        <button id="delRec">Delete</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="lbl">References per move</div>
+      <table id="refTable"></table>
+      <div class="small" id="refSrc" style="margin-top:6px"></div>
+    </div>
+
+    <div class="card">
+      <div class="lbl">Test matrix (mean score, n): your attempts and fakes, scored against the move's references</div>
+      <div style="overflow-x:auto"><table class="matrix" id="matrix"></table></div>
+      <div class="row"><button id="buildMatrix">Rebuild matrix</button><button id="copyMatrix">Copy as Markdown</button></div>
+      <textarea id="mdOut" class="hidden" readonly></textarea>
+    </div>
+
+    <div class="card">
+      <div class="lbl">Saved recordings (<span id="nRecs">0</span>)</div>
+      <div class="recs" id="recs"></div>
+      <div class="row"><button id="export">Export all as JSON</button><button id="importBtn">Import JSON</button></div>
+      <div class="row"><button id="exportRefs">Export references only</button><button id="clearAll">Delete all</button></div>
+      <input type="file" id="importFile" accept="application/json,.json" class="hidden">
+    </div>
+    <div class="small" id="ua"></div>
+  </div>
+
+  <div id="overlay" class="overlay hidden">
+    <div class="small" id="ovTop" style="text-align:center"></div>
+    <div class="prompt" id="ovPrompt"></div>
+    <div class="hint" id="ovHint"></div>
+    <div class="count" id="ovCount"></div>
+    <div class="pbar"><i id="ovBar"></i></div>
+    <button id="ovStop">Cancel</button>
+  </div>
+
+<script src="stretch-core.js"></script>
+<script src="tests/synth.js"></script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const S = StretchCore, CFG = S.CONFIG;
+  const SIM = new URLSearchParams(location.search).has("sim");   // desktop testing with synthetic motion; separate storage
+  const FAST = new URLSearchParams(location.search).has("fast"); // tests: no real-time waiting
+  const KEY = SIM ? "stretchsense.sim.v1" : "stretchsense.recs.v1";
+  const COLORS = ["#ff6b6b", "#3dd6a3", "#5aa8ff"];
+
+  // ---------- storage ----------
+  let recs = [];
+  try { recs = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { recs = []; }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(recs)); return true; }
+    catch (e) { alert("Couldn't save (storage full?). Export your recordings, then delete some.\n\n" + e.message); return false; }
+  }
+  let repoRefs = [];                 // read-only references from /references/
+  let refs = {}, refsVersion = 0;    // summary per move, rebuilt when references change
+  const scoreCache = new Map();
+  const allRefRecs = () => { const ids = new Set(); return [...repoRefs, ...recs.filter((r) => r.kind === "reference")].filter((r) => !ids.has(r.id) && ids.add(r.id)); };
+  function rebuildRefs() { refs = S.buildReferences(allRefRecs()); refsVersion++; scoreCache.clear(); renderRefTable(); }
+  function cachedScore(rec, moveId) {
+    const k = rec.id + "|" + moveId + "|" + refsVersion;
+    if (!scoreCache.has(k)) scoreCache.set(k, S.score(rec, moveId, refs));
+    return scoreCache.get(k);
+  }
+
+  async function loadRepoRefs() {
+    if (SIM) { // synthetic references so the page can be explored on a desktop
+      repoRefs = [];
+      for (const m of S.MOVES) for (let k = 1; k <= 3; k++) repoRefs.push({ ...Synth.make(m.id, "good", 100 + k), kind: "reference", id: `simref-${m.id}-${k}` });
+      $("refSrc").textContent = "SIM mode: synthetic references (not real data).";
+      return;
+    }
+    try {
+      const idx = await (await fetch("references/index.json", { cache: "no-store" })).json();
+      const files = idx.files || [];
+      for (const f of files) {
+        try {
+          const d = await (await fetch("references/" + f, { cache: "no-store" })).json();
+          const list = Array.isArray(d) ? d : d.recordings || [];
+          repoRefs.push(...list.filter((r) => r.kind === "reference").map((r) => ({ ...r, repo: true })));
+        } catch (e) { console.warn("reference file failed", f, e); }
+      }
+      $("refSrc").textContent = `${repoRefs.length} from the repo (references/), plus references saved on this phone.`;
+    } catch { $("refSrc").textContent = "No references in the repo yet: using references saved on this phone."; }
+  }
+
+  // ---------- pickers ----------
+  let move = S.MOVES[0].id, variant = "good";
+  try { move = localStorage.getItem("stretchsense.move") || move; } catch {}
+  $("move").innerHTML = S.MOVES.map((m) => `<option value="${m.id}">${m.name}</option>`).join("");
+  $("scoreAs").innerHTML = S.MOVES.map((m) => `<option value="${m.id}">${m.name}</option>`).join("");
+  $("move").value = S.MOVE[move] ? move : S.MOVES[0].id; move = $("move").value;
+  $("variant").innerHTML = S.VARIANTS.map((v) => `<button data-v="${v.id}">${v.name}</button>`).join("");
+  $("durTxt").textContent = CFG.DURATION_S;
+  function renderPickers() {
+    const m = S.MOVE[move];
+    $("moveInfo").innerHTML = `<b>Hold:</b> ${m.grip}<br><b>Do:</b> ${S.VARIANTS.find((v) => v.id === variant).prompt(m)}<br>Judged on: ${
+      { tilt: "tilt of the phone (gravity direction)", twist: "twisting (integrated rotation rate)", bump: "up/down acceleration" }[m.signal]}`;
+    for (const b of $("variant").children) b.classList.toggle("on", b.dataset.v === variant);
+    $("asRef").disabled = variant !== "good"; if (variant !== "good") $("asRef").checked = false;
+  }
+  $("move").addEventListener("change", () => { move = $("move").value; try { localStorage.setItem("stretchsense.move", move); } catch {} renderPickers(); });
+  $("variant").addEventListener("click", (e) => { const v = e.target.dataset && e.target.dataset.v; if (v) { variant = v; renderPickers(); } });
+  renderPickers();
+
+  // ---------- sensors (permission flow adapted from desk-band's Tilt Flute) ----------
+  let rec = null, lastOri = [0, 0, 0], evCount = 0, evT0 = 0, lastG = null, hasLin = null, hasRot = null, audio = null;
+  if (!window.isSecureContext && !SIM) $("introWarn").textContent = "This page isn't on HTTPS: motion sensors will be blocked. Use the GitHub Pages URL.";
+  $("enable").addEventListener("click", async () => {
+    let oriOK = typeof DeviceOrientationEvent !== "undefined", motOK = typeof DeviceMotionEvent !== "undefined";
+    try { if (oriOK && typeof DeviceOrientationEvent.requestPermission === "function") oriOK = (await DeviceOrientationEvent.requestPermission()) === "granted"; } catch { oriOK = false; }
+    try { if (motOK && typeof DeviceMotionEvent.requestPermission === "function") motOK = (await DeviceMotionEvent.requestPermission()) === "granted"; } catch { motOK = false; }
+    if (!motOK && !SIM) { $("introWarn").textContent = "Motion access was refused or isn't available. Reload and allow it (iPhone: Settings › Safari › Motion & Orientation Access)."; return; }
+    try { audio = new (window.AudioContext || window.webkitAudioContext)(); await audio.resume(); } catch { audio = null; }
+    window.addEventListener("deviceorientation", (e) => { lastOri = [e.alpha, e.beta, e.gamma]; });
+    window.addEventListener("devicemotion", onMotion);
+    try { if ("wakeLock" in navigator) await navigator.wakeLock.request("screen"); } catch {}
+    $("intro").classList.add("hidden"); $("main").classList.remove("hidden");
+    evT0 = performance.now();
+    setInterval(sensorStatus, 1000);
+  });
+  function onMotion(e) {
+    const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
+    const a = e.acceleration, r = e.rotationRate;
+    evCount++; lastG = [g.x, g.y, g.z];
+    hasLin = !!(a && a.x != null); hasRot = !!(r && r.alpha != null);
+    if (!rec) return;
+    const R3 = (v) => (v == null ? null : Math.round(v * 1000) / 1000);
+    rec.samples.push([Math.round(performance.now() * 10) / 10, R3(g.x), R3(g.y), R3(g.z),
+      R3(a && a.x), R3(a && a.y), R3(a && a.z), R3(r && r.beta), R3(r && r.gamma), R3(r && r.alpha),
+      R3(lastOri[0]), R3(lastOri[1]), R3(lastOri[2])]);
+  }
+  function sensorStatus() {
+    const dt = (performance.now() - evT0) / 1000, hz = evCount / dt; evCount = 0; evT0 = performance.now();
+    $("sensorInfo").innerHTML = SIM ? "SIM mode: synthetic motion" : (lastG
+      ? `${hz.toFixed(0)} motion events/s · gravity ${lastG.map((v) => v.toFixed(1)).join(" / ")} · linear acc ${hasLin ? "yes" : "no (derived)"} · rotation ${hasRot ? "yes" : "NO"}`
+      : `<span class="bad">no motion events yet: allow motion access</span>`);
+  }
+  if (SIM) { $("enable").textContent = "Start (SIM mode, synthetic motion)"; }
+
+  // ---------- cues ----------
+  function beep(freq, ms) {
+    try { if (navigator.vibrate) navigator.vibrate(ms); } catch {}
+    if (!audio) return;
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = freq; g.gain.value = 0.0001; o.connect(g); g.connect(audio.destination);
+    const t = audio.currentTime; g.gain.exponentialRampToValueAtTime(0.25, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
+    o.start(t); o.stop(t + ms / 1000 + 0.02);
+  }
+
+  // ---------- record ----------
+  let cancelled = false;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, FAST ? Math.min(ms, 5) : ms));
+  $("ovStop").addEventListener("click", () => { cancelled = true; });
+  $("record").addEventListener("click", async () => {
+    const m = S.MOVE[move], v = S.VARIANTS.find((x) => x.id === variant), asRef = $("asRef").checked;
+    cancelled = false;
+    $("overlay").classList.remove("hidden");
+    $("ovTop").textContent = `${m.name} · ${v.name}${asRef ? " · reference" : ""}`;
+    $("ovPrompt").textContent = v.prompt(m);
+    $("ovHint").textContent = variant === "still" || variant === "shake" ? "" : `Hold: ${m.grip}`;
+    $("ovBar").style.width = "0%";
+    for (let k = CFG.COUNTDOWN_S; k > 0; k--) { if (cancelled) return close(); $("ovCount").textContent = k; beep(660, 120); await sleep(1000); }
+    if (cancelled) return close();
+    $("ovCount").textContent = "GO"; beep(990, 300);
+    rec = { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, move, variant, kind: S.kindOf(variant, asRef),
+      t: new Date().toISOString(), ua: navigator.userAgent, durationS: CFG.DURATION_S, samples: [] };
+    const t0 = performance.now(), dur = CFG.DURATION_S * 1000;
+    while (performance.now() - t0 < (FAST ? 10 : dur)) {
+      if (cancelled) { rec = null; return close(); }
+      const left = Math.ceil((dur - (performance.now() - t0)) / 1000);
+      $("ovCount").textContent = left; $("ovBar").style.width = (((performance.now() - t0) / dur) * 100).toFixed(1) + "%";
+      await sleep(50);
+    }
+    const done = rec; rec = null;
+    beep(990, 120); setTimeout(() => beep(1320, 200), 160);
+    if (SIM) done.samples = Synth.make(move, variant, Math.floor(Math.random() * 1e6)).samples;
+    close();
+    if (done.samples.length < CFG.RATE) { alert(`Only ${done.samples.length} motion readings came in. Is motion access allowed?`); return; }
+    recs.push(done); save();
+    if (done.kind === "reference") rebuildRefs();
+    show(done, done.move); renderList(); renderMatrix();
+    function close() { $("overlay").classList.add("hidden"); }
+  });
+
+  // ---------- result ----------
+  let shown = null;
+  const f = (x, d = 0) => (x == null || !isFinite(x) ? "–" : x.toFixed(d));
+  function show(r, moveId) {
+    shown = r;
+    const res = cachedScore(r, moveId), m = S.MOVE[moveId];
+    $("result").classList.remove("hidden");
+    $("scoreAs").value = moveId;
+    $("resTitle").innerHTML = `${S.MOVE[r.move].name} · ${r.variant} <span class="badge ${r.kind}">${r.kind}</span>${r.repo ? '<span class="badge">repo</span>' : ""}`;
+    $("resScore").textContent = res.total;
+    $("resScore").style.color = !res.moved ? "var(--stop)" : res.total >= 70 ? "var(--ok)" : res.total >= 40 ? "var(--warn)" : "var(--blow)";
+    $("resSub").textContent = (res.moved ? "out of 100" : "didn't move") + (moveId !== r.move ? ` · scored as ${m.name}` : "") +
+      (res.energy ? ` · rotation ${f(res.energy.rotSpeed)} °/s, linear ${f(res.energy.linRms, 2)} m/s²` : "");
+    const W = CFG.WEIGHTS, p = res.parts, row = (key, label, detail) => {
+      const part = p[key] || {}, sc = part.score;
+      return `<tr><td style="width:34%"><b>${label}</b><div class="small">weight ${Math.round(W[key] * 100)}%</div></td><td>
+        <b>${sc == null ? "n/a" : (sc * 100).toFixed(0)}</b> <span class="small">${detail}</span>
+        <div class="bar"><i style="width:${((sc || 0) * 100).toFixed(0)}%"></i></div></td></tr>`;
+    };
+    if (!res.moved) $("parts").innerHTML = `<tr><td colspan="2" class="small">Activity check failed: mean rotation under ${CFG.ACTIVITY_MIN_ROT_DPS} °/s and linear acceleration under ${CFG.ACTIVITY_MIN_LIN} m/s². Score 0.</td></tr>`;
+    else $("parts").innerHTML =
+      row("pattern", "Pattern", p.pattern.dist != null ? `DTW ${f(p.pattern.dist, 2)} · ${p.pattern.cycles} cycles vs ${p.pattern.refCycles} ref cycles` : p.pattern.why || "") +
+      row("range", "Range", `${f(p.range.amp, p.range.unit === "°" ? 0 : 1)}${p.range.unit} vs ${p.range.fromRef ? "ref" : "expected"} ${f(p.range.ref, p.range.unit === "°" ? 0 : 1)}${p.range.unit}`) +
+      row("rhythm", "Rhythm", p.rhythm.why && p.rhythm.score == null ? p.rhythm.why
+        : `${p.rhythm.reps} reps · ${f(p.rhythm.period, 1)} s apart · steady ${f(p.rhythm.steady == null ? null : p.rhythm.steady * 100)} · tempo ${f(p.rhythm.tempo == null ? null : p.rhythm.tempo * 100)} (ref ${f(p.rhythm.refPeriod, 1)} s)${p.rhythm.why ? " · " + p.rhythm.why : ""}`) +
+      row("smoothness", "Smoothness", `jerk ${f(p.smoothness.jerk, 1)} m/s³${p.smoothness.ref ? ` vs ref ${f(p.smoothness.ref, 1)}` : ""}${p.smoothness.why ? " · " + p.smoothness.why : ""}`);
+    const ll = res.looksLike || [];
+    $("looks").innerHTML = ll.length ? "Looks most like: <b>" + (ll[0].move === "still" ? "still" : S.MOVE[ll[0].move].name) + "</b>" +
+      (ll.length > 1 ? " · then " + ll.slice(1, 3).map((x) => `${x.move === "still" ? "still" : S.MOVE[x.move].name} (${f(x.dist, 2)})`).join(", ") : "")
+      : "Looks most like: needs references";
+    $("notes").textContent = res.notes.filter((n) => n !== "didn't move").join(" · ");
+    $("toggleRef").textContent = r.kind === "reference" ? "Stop using as reference" : "Use as reference";
+    $("toggleRef").disabled = r.repo || r.variant !== "good";
+    $("delRec").disabled = !!r.repo;
+    // plots
+    const P = res.P;
+    if (!P.ok) return;
+    const A = res.A;
+    $("mainInfo").textContent = A ? `${A.reps} reps · amplitude ${f(A.range, m.signal === "bump" ? 1 : 0)}${m.signal === "bump" ? " m/s²" : "°"} · average period ${f(A.period, 1)} s` : "";
+    if (A) plot($("pMain"), P.t, [{ y: A.s, c: "#ffc23d" }], A.peaks);
+    plot($("pGrav"), P.t, [0, 1, 2].map((i) => ({ y: P.grav.map((v) => v[i]), c: COLORS[i] })));
+    plot($("pGyro"), P.t, [0, 1, 2].map((i) => ({ y: P.gyro.map((v) => v[i]), c: COLORS[i] })));
+  }
+  $("scoreAs").addEventListener("change", () => shown && show(shown, $("scoreAs").value));
+  $("toggleRef").addEventListener("click", () => {
+    if (!shown || shown.repo) return;
+    shown.kind = shown.kind === "reference" ? "attempt" : "reference";
+    save(); rebuildRefs(); show(shown, $("scoreAs").value); renderList(); renderMatrix();
+  });
+  $("delRec").addEventListener("click", () => {
+    if (!shown || shown.repo || !confirm("Delete this recording?")) return;
+    const wasRef = shown.kind === "reference";
+    recs = recs.filter((r) => r.id !== shown.id); save();
+    if (wasRef) rebuildRefs();
+    $("result").classList.add("hidden"); shown = null; renderList(); renderMatrix();
+  });
+
+  // Line plot on a canvas: series [{y, c}], optional marker indexes (reps)
+  function plot(cv, t, series, marks) {
+    const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const all = series.flatMap((s) => s.y).filter(isFinite);
+    let lo = Math.min(...all), hi = Math.max(...all); if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
+    const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+    const L = 34, T = t[t.length - 1] || 1, X = (x) => L + ((W - L - 6) * x) / T, Y = (y) => 6 + ((H - 22) * (hi - y)) / (hi - lo);
+    g.font = "10px system-ui"; g.fillStyle = "#8b90a3"; g.strokeStyle = "#2a2d38"; g.lineWidth = 1;
+    for (const v of [lo + pad, (lo + hi) / 2, hi - pad]) { g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - 6, Y(v)); g.stroke(); g.fillText(v.toFixed(Math.abs(hi - lo) < 10 ? 1 : 0), 2, Y(v) + 3); }
+    if (lo < 0 && hi > 0) { g.strokeStyle = "#444a5c"; g.beginPath(); g.moveTo(L, Y(0)); g.lineTo(W - 6, Y(0)); g.stroke(); }
+    for (let s = 0; s <= T; s += 2) g.fillText(s + "s", X(s) - 6, H - 4);
+    for (const s of series) {
+      g.strokeStyle = s.c; g.lineWidth = 1.5; g.beginPath();
+      s.y.forEach((y, i) => (i ? g.lineTo(X(t[i]), Y(y)) : g.moveTo(X(t[i]), Y(y)))); g.stroke();
+    }
+    if (marks) { g.fillStyle = "#ff5a6a"; for (const i of marks) { g.beginPath(); g.arc(X(t[i]), Y(series[0].y[i]), 4.5, 0, 7); g.fill(); } }
+  }
+
+  // ---------- references table ----------
+  function renderRefTable() {
+    $("refTable").innerHTML = S.MOVES.map((m) => {
+      const r = refs[m.id];
+      return `<tr><td>${m.name}</td><td>${r ? `${r.n} refs · range ${f(r.range, m.signal === "bump" ? 1 : 0)} · period ${f(r.period, 1)} s · reps ${r.reps.join(",")}` : '<span class="bad">none yet</span>'}</td></tr>`;
+    }).join("");
+  }
+
+  // ---------- list ----------
+  function renderList() {
+    $("nRecs").textContent = recs.length;
+    const items = recs.slice().reverse();
+    $("recs").innerHTML = items.length ? items.map((r) => {
+      const res = cachedScore(r, r.move);
+      return `<button data-id="${r.id}">${new Date(r.t).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} · <b>${r.move}</b> · ${r.variant}
+        <span class="badge ${r.kind}">${r.kind}</span> <span style="float:right"><b>${res.moved ? res.total : "0"}</b></span></button>`;
+    }).join("") : '<div class="small">Nothing recorded yet.</div>';
+  }
+  $("recs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; const r = recs.find((x) => x.id === b.dataset.id); if (r) { show(r, r.move); $("result").scrollIntoView({ behavior: "smooth" }); } });
+
+  // ---------- test matrix ----------
+  let matrixMd = "";
+  function renderMatrix() {
+    const V = S.VARIANTS.map((v) => v.id), cell = {};
+    for (const r of recs) {
+      if (r.kind === "reference") continue; // a reference scored against itself would flatter the move
+      const k = r.move + "|" + r.variant; (cell[k] = cell[k] || []).push(cachedScore(r, r.move).total);
+    }
+    const txt = (k) => { const xs = cell[k]; return xs ? `${Math.round(xs.reduce((a, b) => a + b, 0) / xs.length)} (${xs.length})` : "–"; };
+    const rows = S.MOVES.filter((m) => V.some((v) => cell[m.id + "|" + v]));
+    $("matrix").innerHTML = `<tr><th>move</th>${V.map((v) => `<th>${v}</th>`).join("")}</tr>` +
+      (rows.length ? rows.map((m) => `<tr><td>${m.id}</td>${V.map((v) => `<td>${txt(m.id + "|" + v)}</td>`).join("")}</tr>`).join("")
+        : `<tr><td colspan="6" class="small">Record attempts and fakes to fill this in.</td></tr>`);
+    matrixMd = `| move | refs | ${V.join(" | ")} |\n|---|---|${V.map(() => "---").join("|")}|\n` +
+      rows.map((m) => `| ${m.id} | ${refs[m.id] ? refs[m.id].n : 0} | ${V.map((v) => txt(m.id + "|" + v)).join(" | ")} |`).join("\n");
+  }
+  $("buildMatrix").addEventListener("click", () => { scoreCache.clear(); renderMatrix(); renderList(); });
+  $("copyMatrix").addEventListener("click", async () => {
+    $("mdOut").classList.remove("hidden"); $("mdOut").value = matrixMd;
+    try { await navigator.clipboard.writeText(matrixMd); $("copyMatrix").textContent = "Copied"; setTimeout(() => ($("copyMatrix").textContent = "Copy as Markdown"), 1500); } catch {}
+  });
+
+  // ---------- export / import ----------
+  function download(name, obj) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type: "application/json" }));
+    a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+  const pack = (list) => ({ app: "stretch-sense", version: 1, exported: new Date().toISOString(), config: CFG, recordings: list });
+  $("export").addEventListener("click", () => download(`stretch-sense-${stamp()}.json`, pack(recs)));
+  $("exportRefs").addEventListener("click", () => download(`references-${stamp()}.json`, pack(recs.filter((r) => r.kind === "reference"))));
+  $("importBtn").addEventListener("click", () => $("importFile").click());
+  $("importFile").addEventListener("change", async (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    try {
+      const d = JSON.parse(await file.text()), list = Array.isArray(d) ? d : d.recordings || [];
+      const have = new Set(recs.map((r) => r.id)); let added = 0;
+      for (const r of list) if (r && r.id && r.samples && !have.has(r.id)) { recs.push(r); added++; }
+      save(); rebuildRefs(); renderList(); renderMatrix();
+      alert(`Imported ${added} new recordings (${list.length - added} already here).`);
+    } catch (err) { alert("Couldn't read that file: " + err.message); }
+    e.target.value = "";
+  });
+  $("clearAll").addEventListener("click", () => {
+    if (!recs.length || !confirm(`Delete all ${recs.length} recordings on this phone? Export first if you want to keep them.`)) return;
+    recs = []; save(); rebuildRefs(); renderList(); renderMatrix(); $("result").classList.add("hidden");
+  });
+
+  $("ua").textContent = navigator.userAgent;
+  loadRepoRefs().then(() => { rebuildRefs(); renderList(); renderMatrix(); });
+  window.__lab = { get recs() { return recs; }, get refs() { return refs; }, show }; // for tests
+})();
+</script>
+</body>
+</html>

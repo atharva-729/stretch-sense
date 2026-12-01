@@ -1,0 +1,6 @@
+# private notes stay local, never on GitHub
+BRIEF.md
+HANDOFF.txt
+.DS_Store
+# raw exports land here before references are picked out of them
+exports/

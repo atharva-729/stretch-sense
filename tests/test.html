@@ -1,0 +1,35 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Stretch Sense core test</title></head>
+<body><pre id="out">running…</pre>
+<script src="../stretch-core.js"></script>
+<script src="synth.js"></script>
+<script>
+// Offline check of the pipeline on SYNTHETIC recordings: reps, "good beats fake", and the confusion check.
+// Run: chrome --headless=new --allow-file-access-from-files --dump-dom tests/test.html
+(() => {
+  const S = StretchCore, lines = [], fails = [];
+  const log = (s) => lines.push(s);
+  const t0 = performance.now();
+  const refs = [];
+  for (const m of S.MOVES) for (let k = 1; k <= 4; k++) refs.push({ ...Synth.make(m.id, "good", 100 + k), kind: "reference" });
+  const R = S.buildReferences(refs);
+  log("move                 | refs reps     | good half fast shake still | good reps (exp) | good looks like");
+  for (const m of S.MOVES) {
+    const sc = {};
+    for (const v of ["good", "half_range", "too_fast", "shake", "still"]) sc[v] = S.score(Synth.make(m.id, v, 7), m.id, R);
+    const g = sc.good, exp = m.id === "stand_up" ? 1 : Math.round(10 / Synth.BASE[m.id][1]);
+    const ll = g.looksLike[0] ? g.looksLike[0].move : "-";
+    log(`${m.id.padEnd(20)} | ${R[m.id].reps.join(",").padEnd(13)} | ${["good", "half_range", "too_fast", "shake", "still"].map((v) => String(sc[v].total).padStart(4)).join(" ")}      | ${String(g.A.reps).padStart(2)} (~${exp})        | ${ll}`);
+    for (const v of ["half_range", "too_fast", "shake", "still"]) if (!(g.total > sc[v].total + 10)) fails.push(`${m.id}: good ${g.total} not clearly above ${v} ${sc[v].total}`);
+    if (Math.abs(g.A.reps - exp) > 1) fails.push(`${m.id}: ${g.A.reps} reps, expected ~${exp}`);
+    if (ll !== m.id) fails.push(`${m.id}: looks most like ${ll}`);
+    if (sc.still.moved) fails.push(`${m.id}: still counted as moving`);
+  }
+  log("");
+  const sh = S.score(Synth.make("arm_circles", "shake", 3), "arm_circles", R);
+  log("shake breakdown vs arm_circles: " + JSON.stringify(Object.fromEntries(Object.entries(sh.parts).map(([k, p]) => [k, p.score == null ? null : +p.score.toFixed(2)]))));
+  log(`time ${(performance.now() - t0).toFixed(0)} ms`);
+  log(fails.length ? "FAILS (" + fails.length + "):\n  " + fails.join("\n  ") : "ALL PASS");
+  document.getElementById("out").textContent = lines.join("\n");
+})();
+</script></body></html>
