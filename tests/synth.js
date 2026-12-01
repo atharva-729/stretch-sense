@@ -62,7 +62,7 @@
       }
       const gi = g.map((v, i) => v + lin[i] + 0.03 * gauss(r));
       const ro = gyro.map((v) => v + 0.3 * gauss(r));
-      rows.push([Math.round(t * 1000 * 10) / 10, ...gi, ...lin, ...ro, 0, 0, 0]);
+      rows.push([Math.round(t * 1000 * 10) / 10, ...gi, ...lin, ...ro, null, null, null]); // no orientation angles
       prev = g;
     }
     return { id: `sim-${move}-${variant}-${seed}`, move, variant, kind: variant === "good" ? "attempt" : "fake", t: new Date(0).toISOString(), ua: "synthetic", sim: true, samples: rows };

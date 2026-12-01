@@ -2,10 +2,26 @@
 
 ## How to use the lab
 
+There are two pages:
+
+- **Trainer** (`trainer.html`): someone who knows the moves records each one 3 times. Those takes become the references everyone is scored against.
+- **Lab** (`lab.html`): anyone records a move and gets a score with its breakdown.
+
+### Trainer: setting the references
+
+1. Open **https://atharva-729.github.io/stretch-sense/trainer.html** on your phone and tap **Enable sensors**.
+2. For each move, tap **Record take** and do the move the way you want people to do it. Do 3 takes per move. The takes don't have to be perfect, but they should be **the same each time**: same grip, same range, same pace.
+3. After each take a quick check compares it with your other takes: did you move, how many reps, range, tempo and shape. Tap **Keep**, or **Redo** if it got flagged.
+4. Tap **Export reference pack** and send the file over. It's committed to `references/` and listed in `references/index.json`, and from then on every phone that opens the site scores against it.
+
+References from an iPhone work on Android and the other way round. Each recording's gravity sign is checked against the orientation angles and corrected.
+
+### Lab: trying moves
+
 1. Open **https://atharva-729.github.io/stretch-sense/** on your phone. It needs HTTPS for the motion sensors.
 2. Tap **Enable sensors** and allow motion access. iPhone asks for this on a tap.
 3. Pick a **move** and a **How**: Good, Half range, Too fast, Shake or Still.
-4. To record a reference, tick **Save as a reference** and do the move carefully. Record 3–5 references per move.
+4. (You can also record a reference here by ticking **Save as a reference**, but the trainer page is the guided way to do it.)
 5. Tap **Record**. You get a 3-2-1 countdown with beeps, then a 10 s recording, then a double beep at the end. The beeps mean you don't have to watch the screen.
 6. You then see the **score with its breakdown** (pattern, range, rhythm, smoothness), what it **looks most like**, and plots of the main signal (detected reps marked), gravity and rotation rate.
 7. **Export all as JSON** saves everything to a file. **Import JSON** loads a file back in. **Export references only** produces a file you can commit to `references/`; then add its name to `references/index.json`.
@@ -39,7 +55,7 @@ The fakes are `half_range`, `too_fast`, `shake` (shaking the phone while seated)
 
 All weights and thresholds are in `CONFIG` at the top of [`stretch-core.js`](stretch-core.js).
 
-- **Preprocessing.** Readings are resampled to 50 Hz. Gravity is a zero-phase low-pass of `accelerationIncludingGravity`. Linear acceleration is `acceleration`, or raw minus gravity when the phone doesn't provide it.
+- **Preprocessing.** Gravity readings are flipped to the standard sign if they disagree with the orientation angles (iPhone vs Android). Readings are resampled to 50 Hz. Gravity is a zero-phase low-pass of `accelerationIncludingGravity`. Linear acceleration is `acceleration`, or raw minus gravity when the phone doesn't provide it.
 - **Main signal** for each move, one number over time:
   - **tilt:** the angle gravity has moved along its main direction of change, in degrees. The direction comes from PCA, so the exact grip doesn't matter.
   - **twist:** the integrated rotation rate about the main gyro axis, in degrees, with drift removed.
@@ -56,6 +72,8 @@ All weights and thresholds are in `CONFIG` at the top of [`stretch-core.js`](str
 | File | What |
 |---|---|
 | `lab.html` | The Stretch Lab page (recorder, plots, scorer, test matrix, export and import) |
+| `trainer.html` | Guided reference recording with a quality check per take, and reference pack export |
+| `ui.js` | Code shared by both pages: sensors, countdown recorder, beeps, plots, storage, export |
 | `stretch-core.js` | Preprocessing, reps, DTW and scoring. Pure functions with one `CONFIG` block |
 | `phone.css` | Styling |
 | `references/` | Reference recordings (JSON) plus `index.json`, which lists the files to load |
@@ -79,6 +97,7 @@ chrome --headless=new --allow-file-access-from-files --dump-dom tests/test.html
 
 ## Open questions
 
+- Who records the references? The plan is a trainer, using `trainer.html`.
 - Phone in hand or phone in pocket? That changes which moves are possible.
 - Should scoring be strict (correctness) or just "did you move" (participation)?
 - Are references from one person good enough, or does each person need calibration?

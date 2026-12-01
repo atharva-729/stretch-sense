@@ -25,8 +25,30 @@
     if (ll !== m.id) fails.push(`${m.id}: looks most like ${ll}`);
     if (sc.still.moved) fails.push(`${m.id}: still counted as moving`);
   }
+  // Cross-phone: give recordings orientation angles that agree with gravity (W3C), then flip gravity on the
+  // references as an iPhone would report it. Scores must not change, and the flip must be detected.
+  const DEG = 180 / Math.PI;
+  const orient = (rec, flip) => ({ ...rec, id: rec.id + (flip ? "-flip" : "-ori"), samples: rec.samples.map((r) => {
+    const n = Math.hypot(r[1], r[2], r[3]), u = [r[1] / n, r[2] / n, r[3] / n];
+    const beta = Math.asin(u[1]) * DEG, gamma = Math.atan2(-u[0], u[2]) * DEG, s = flip ? -1 : 1;
+    return [r[0], s * r[1], s * r[2], s * r[3], s * r[4], s * r[5], s * r[6], r[7], r[8], r[9], 0, beta, gamma];
+  }) });
+  for (const id of ["overhead_reach", "torso_twist", "side_bend"]) {
+    const base = [1, 2, 3, 4].map((k) => ({ ...Synth.make(id, "good", 100 + k), kind: "reference" }));
+    const Rn = S.buildReferences(base.map((r) => orient(r, false))), Rf = S.buildReferences(base.map((r) => orient(r, true)));
+    const att = orient(Synth.make(id, "good", 9), false);
+    const a = S.score(att, id, Rn).total, b = S.score(att, id, Rf).total, sg = S.preprocess(orient(base[0], true)).gsign.sign;
+    log(`cross-phone ${id}: refs normal ${a}, refs iPhone-style ${b}, flip detected ${sg === -1}`);
+    if (a !== b || sg !== -1) fails.push(`cross-phone ${id}: ${a} vs ${b}, sign ${sg}`);
+    if (S.preprocess(orient(base[0], false)).gsign.sign !== 1) fails.push(`cross-phone ${id}: normal recording got flipped`);
+  }
+  // Trainer check: a consistent take is "good", a half-range take is flagged, a still take is "redo"
+  const tr = [1, 2].map((k) => ({ ...Synth.make("overhead_reach", "good", 200 + k), kind: "reference" }));
+  const v = (variant) => S.checkReference(Synth.make("overhead_reach", variant, 300), "overhead_reach", tr).verdict;
+  log(`trainer check: good take -> ${v("good")}, half-range take -> ${v("half_range")}, still take -> ${v("still")}`);
+  if (v("good") !== "good" || v("half_range") === "good" || v("still") !== "redo") fails.push("trainer check verdicts off");
   log("");
-  const sh = S.score(Synth.make("arm_circles", "shake", 3), "arm_circles", R);
+  const sh =S.score(Synth.make("arm_circles", "shake", 3), "arm_circles", R);
   log("shake breakdown vs arm_circles: " + JSON.stringify(Object.fromEntries(Object.entries(sh.parts).map(([k, p]) => [k, p.score == null ? null : +p.score.toFixed(2)]))));
   log(`time ${(performance.now() - t0).toFixed(0)} ms`);
   log(fails.length ? "FAILS (" + fails.length + "):\n  " + fails.join("\n  ") : "ALL PASS");

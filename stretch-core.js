@@ -15,7 +15,8 @@
     GRAVITY_LP_HZ: 2.5,       // low-pass on accelerationIncludingGravity -> gravity (= tilt). Zero-phase.
     JERK_LP_HZ: 8,            // low-pass on linear acceleration before taking its derivative
     BUMP_LP_HZ: 1.5,          // low-pass on vertical linear acceleration for stand_up
-    GYRO_SCALE: 150,          // deg/s that counts as "1" when gyro and gravity are mixed for pattern matching
+    GYRO_SCALE: 150,
+    SIGN_MIN_AGREE: 3,        // m/s²: gravity must point clearly against the orientation angles before it is flipped          // deg/s that counts as "1" when gyro and gravity are mixed for pattern matching
 
     // Activity check: the attempt counts as "didn't move" if BOTH are below their floor
     ACTIVITY_MIN_ROT_DPS: 6,  // mean rotation speed, deg/s
@@ -145,9 +146,27 @@
     return out;
   }
 
+  // iPhone and Android report accelerationIncludingGravity with opposite signs. The orientation angles (beta, gamma)
+  // agree across platforms, so they say which way "up" is in the phone's axes: up = (-sin γ cos β, sin β, cos γ cos β).
+  // If the gravity readings point the other way on average, the recording is flipped to the W3C convention
+  // (phone flat, face up: z = +9.81). This lets references from one phone score attempts from another.
+  function gravitySign(samples) {
+    let sum = 0, n = 0;
+    for (const r of samples) {
+      const b = r[11], g = r[12];
+      if (b == null || g == null || (b === 0 && g === 0) || r[1] == null) continue;
+      const B = b / DEG, G = g / DEG;
+      sum += -Math.sin(G) * Math.cos(B) * r[1] + Math.sin(B) * r[2] + Math.cos(G) * Math.cos(B) * r[3]; n++;
+    }
+    const m = n ? sum / n : 0;
+    return { sign: n >= 10 && m < -CONFIG.SIGN_MIN_AGREE ? -1 : 1, agree: m, n };
+  }
+
   // Everything derived from one recording that doesn't depend on which move it is judged as.
   function preprocess(rec) {
-    const R = CONFIG.RATE, rs = resample(rec.samples, R);
+    const R = CONFIG.RATE, gs = gravitySign(rec.samples);
+    const samples = gs.sign === 1 ? rec.samples : rec.samples.map((r) => r.map((v, i) => (i >= 1 && i <= 6 && v != null ? -v : v)));
+    const rs = resample(samples, R);
     const n = rs.t.length;
     if (n < R) return { n, t: rs.t, ok: false };
     const grav = lowpass3(rs.g, CONFIG.GRAVITY_LP_HZ, R);
@@ -164,7 +183,7 @@
     const jerk = [];
     for (let k = 1; k < n; k++) jerk.push(norm([0, 1, 2].map((i) => (linS[k][i] - linS[k - 1][i]) * R)));
     const meanJerk = mean(jerk);
-    return { ok: true, n, t: rs.t, raw: rs.g, grav, u, lin, gyro, pitch, roll, rotSpeed, linRms, meanJerk, hasLinear: !!rs.a };
+    return { ok: true, gsign: gs, n, t: rs.t, raw: rs.g, grav, u, lin, gyro, pitch, roll, rotSpeed, linRms, meanJerk, hasLinear: !!rs.a };
   }
 
   // The 1-D main signal for a move (see MOVES.signal)
@@ -361,7 +380,32 @@
     return out.sort((a, b) => a.dist - b.dist);
   }
 
+  // Trainer quality check for a new reference take, against the takes already kept for that move.
+  // -> { checks: [{ name, ok, text }], verdict: "good" | "check" | "redo", A, P }
+  function checkReference(rec, moveId, others) {
+    const move = MOVE[moveId], P = preprocess(rec), checks = [];
+    if (!P.ok) return { verdict: "redo", checks: [{ name: "Recording", ok: false, text: "too short" }], P };
+    const moved = P.rotSpeed >= CONFIG.ACTIVITY_MIN_ROT_DPS || P.linRms >= CONFIG.ACTIVITY_MIN_LIN;
+    checks.push({ name: "Moved", ok: moved, text: moved ? `rotation ${P.rotSpeed.toFixed(0)} °/s` : "hardly any motion" });
+    const prev = others.length ? buildReferences(others.map((r) => ({ ...r, kind: "reference", move: moveId })))[moveId] : null;
+    const A = analyze(P, move, prev ? prev.period : move.expect.period);
+    const wantReps = move.rhythm === false ? 1 : 2;
+    checks.push({ name: "Reps", ok: A.reps >= wantReps, text: `${A.reps} found${A.reps < wantReps ? `, need at least ${wantReps} in ${CONFIG.DURATION_S} s` : ""}` });
+    const unit = move.signal === "bump" ? " m/s²" : "°", d = move.signal === "bump" ? 1 : 0;
+    if (prev) {
+      const rr = A.range / prev.range;
+      checks.push({ name: "Range", ok: rr > 0.7 && rr < 1.4, text: `${A.range.toFixed(d)}${unit} vs ${prev.range.toFixed(d)}${unit} in your other takes` });
+      if (A.period && prev.period) { const pr = A.period / prev.period; checks.push({ name: "Tempo", ok: pr > 0.7 && pr < 1.4, text: `${A.period.toFixed(1)} s per rep vs ${prev.period.toFixed(1)} s` }); }
+      const dist = patternDistance(A.cycles, prev.cycles);
+      const sim = dist == null ? 0 : clamp01(1 - dist / CONFIG.PATTERN_D0);
+      checks.push({ name: "Same shape", ok: sim >= 0.5, text: dist == null ? "no full cycles to compare" : `${Math.round(sim * 100)}% match with your other takes` });
+    } else checks.push({ name: "Range", ok: true, text: `${A.range.toFixed(d)}${unit} (first take sets the bar)` });
+    const bad = checks.filter((c) => !c.ok).length;
+    const verdict = !moved || A.reps < wantReps ? "redo" : bad ? "check" : "good";
+    return { verdict, checks, A, P };
+  }
+
   const api = { CONFIG, MOVES, MOVE, VARIANTS, kindOf, resample, preprocess, mainSignal, findPeaks, analyze, dtw, patternDistance,
-    buildReferences, score, looksLike, lowpass, median, quantile };
+    buildReferences, score, looksLike, checkReference, gravitySign, lowpass, median, quantile };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.StretchCore = api;
 })(typeof self !== "undefined" ? self : this);

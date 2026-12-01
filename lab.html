@@ -60,6 +60,7 @@
       <div class="lbl">References per move</div>
       <table id="refTable"></table>
       <div class="small" id="refSrc" style="margin-top:6px"></div>
+      <a href="trainer.html"><button style="margin-top:8px">Trainer: set the references</button></a>
     </div>
 
     <div class="card">
@@ -90,22 +91,15 @@
 
 <script src="stretch-core.js"></script>
 <script src="tests/synth.js"></script>
+<script src="ui.js"></script>
 <script>
 (() => {
-  const $ = (id) => document.getElementById(id);
-  const S = StretchCore, CFG = S.CONFIG;
-  const SIM = new URLSearchParams(location.search).has("sim");   // desktop testing with synthetic motion; separate storage
-  const FAST = new URLSearchParams(location.search).has("fast"); // tests: no real-time waiting
-  const KEY = SIM ? "stretchsense.sim.v1" : "stretchsense.recs.v1";
+  const U = StretchUI, $ = U.$, S = StretchCore, CFG = S.CONFIG, SIM = U.SIM, plot = U.plot, f = U.fmt;
   const COLORS = ["#ff6b6b", "#3dd6a3", "#5aa8ff"];
 
   // ---------- storage ----------
-  let recs = [];
-  try { recs = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { recs = []; }
-  function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(recs)); return true; }
-    catch (e) { alert("Couldn't save (storage full?). Export your recordings, then delete some.\n\n" + e.message); return false; }
-  }
+  let recs = U.store.load();
+  const save = () => U.store.save(recs);
   let repoRefs = [];                 // read-only references from /references/
   let refs = {}, refsVersion = 0;    // summary per move, rebuilt when references change
   const scoreCache = new Map();
@@ -117,26 +111,7 @@
     return scoreCache.get(k);
   }
 
-  async function loadRepoRefs() {
-    if (SIM) { // synthetic references so the page can be explored on a desktop
-      repoRefs = [];
-      for (const m of S.MOVES) for (let k = 1; k <= 3; k++) repoRefs.push({ ...Synth.make(m.id, "good", 100 + k), kind: "reference", id: `simref-${m.id}-${k}` });
-      $("refSrc").textContent = "SIM mode: synthetic references (not real data).";
-      return;
-    }
-    try {
-      const idx = await (await fetch("references/index.json", { cache: "no-store" })).json();
-      const files = idx.files || [];
-      for (const f of files) {
-        try {
-          const d = await (await fetch("references/" + f, { cache: "no-store" })).json();
-          const list = Array.isArray(d) ? d : d.recordings || [];
-          repoRefs.push(...list.filter((r) => r.kind === "reference").map((r) => ({ ...r, repo: true })));
-        } catch (e) { console.warn("reference file failed", f, e); }
-      }
-      $("refSrc").textContent = `${repoRefs.length} from the repo (references/), plus references saved on this phone.`;
-    } catch { $("refSrc").textContent = "No references in the repo yet: using references saved on this phone."; }
-  }
+  async function loadRepoRefs() { const r = await U.loadRepoRefs(); repoRefs = r.refs; $("refSrc").textContent = r.text; }
 
   // ---------- pickers ----------
   let move = S.MOVES[0].id, variant = "good";
@@ -157,89 +132,31 @@
   $("variant").addEventListener("click", (e) => { const v = e.target.dataset && e.target.dataset.v; if (v) { variant = v; renderPickers(); } });
   renderPickers();
 
-  // ---------- sensors (permission flow adapted from desk-band's Tilt Flute) ----------
-  let rec = null, lastOri = [0, 0, 0], evCount = 0, evT0 = 0, lastG = null, hasLin = null, hasRot = null, audio = null;
+  // ---------- sensors ----------
   if (!window.isSecureContext && !SIM) $("introWarn").textContent = "This page isn't on HTTPS: motion sensors will be blocked. Use the GitHub Pages URL.";
+  if (SIM) $("enable").textContent = "Start (SIM mode, synthetic motion)";
   $("enable").addEventListener("click", async () => {
-    let oriOK = typeof DeviceOrientationEvent !== "undefined", motOK = typeof DeviceMotionEvent !== "undefined";
-    try { if (oriOK && typeof DeviceOrientationEvent.requestPermission === "function") oriOK = (await DeviceOrientationEvent.requestPermission()) === "granted"; } catch { oriOK = false; }
-    try { if (motOK && typeof DeviceMotionEvent.requestPermission === "function") motOK = (await DeviceMotionEvent.requestPermission()) === "granted"; } catch { motOK = false; }
-    if (!motOK && !SIM) { $("introWarn").textContent = "Motion access was refused or isn't available. Reload and allow it (iPhone: Settings › Safari › Motion & Orientation Access)."; return; }
-    try { audio = new (window.AudioContext || window.webkitAudioContext)(); await audio.resume(); } catch { audio = null; }
-    window.addEventListener("deviceorientation", (e) => { lastOri = [e.alpha, e.beta, e.gamma]; });
-    window.addEventListener("devicemotion", onMotion);
-    try { if ("wakeLock" in navigator) await navigator.wakeLock.request("screen"); } catch {}
+    const r = await U.enableSensors();
+    if (!r.ok) { $("introWarn").textContent = r.msg; return; }
     $("intro").classList.add("hidden"); $("main").classList.remove("hidden");
-    evT0 = performance.now();
-    setInterval(sensorStatus, 1000);
+    setInterval(() => ($("sensorInfo").innerHTML = U.sensorStatus()), 1000);
   });
-  function onMotion(e) {
-    const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
-    const a = e.acceleration, r = e.rotationRate;
-    evCount++; lastG = [g.x, g.y, g.z];
-    hasLin = !!(a && a.x != null); hasRot = !!(r && r.alpha != null);
-    if (!rec) return;
-    const R3 = (v) => (v == null ? null : Math.round(v * 1000) / 1000);
-    rec.samples.push([Math.round(performance.now() * 10) / 10, R3(g.x), R3(g.y), R3(g.z),
-      R3(a && a.x), R3(a && a.y), R3(a && a.z), R3(r && r.beta), R3(r && r.gamma), R3(r && r.alpha),
-      R3(lastOri[0]), R3(lastOri[1]), R3(lastOri[2])]);
-  }
-  function sensorStatus() {
-    const dt = (performance.now() - evT0) / 1000, hz = evCount / dt; evCount = 0; evT0 = performance.now();
-    $("sensorInfo").innerHTML = SIM ? "SIM mode: synthetic motion" : (lastG
-      ? `${hz.toFixed(0)} motion events/s · gravity ${lastG.map((v) => v.toFixed(1)).join(" / ")} · linear acc ${hasLin ? "yes" : "no (derived)"} · rotation ${hasRot ? "yes" : "NO"}`
-      : `<span class="bad">no motion events yet: allow motion access</span>`);
-  }
-  if (SIM) { $("enable").textContent = "Start (SIM mode, synthetic motion)"; }
-
-  // ---------- cues ----------
-  function beep(freq, ms) {
-    try { if (navigator.vibrate) navigator.vibrate(ms); } catch {}
-    if (!audio) return;
-    const o = audio.createOscillator(), g = audio.createGain();
-    o.frequency.value = freq; g.gain.value = 0.0001; o.connect(g); g.connect(audio.destination);
-    const t = audio.currentTime; g.gain.exponentialRampToValueAtTime(0.25, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
-    o.start(t); o.stop(t + ms / 1000 + 0.02);
-  }
 
   // ---------- record ----------
-  let cancelled = false;
-  const sleep = (ms) => new Promise((r) => setTimeout(r, FAST ? Math.min(ms, 5) : ms));
-  $("ovStop").addEventListener("click", () => { cancelled = true; });
+  U.bindOverlay();
   $("record").addEventListener("click", async () => {
     const m = S.MOVE[move], v = S.VARIANTS.find((x) => x.id === variant), asRef = $("asRef").checked;
-    cancelled = false;
-    $("overlay").classList.remove("hidden");
-    $("ovTop").textContent = `${m.name} · ${v.name}${asRef ? " · reference" : ""}`;
-    $("ovPrompt").textContent = v.prompt(m);
-    $("ovHint").textContent = variant === "still" || variant === "shake" ? "" : `Hold: ${m.grip}`;
-    $("ovBar").style.width = "0%";
-    for (let k = CFG.COUNTDOWN_S; k > 0; k--) { if (cancelled) return close(); $("ovCount").textContent = k; beep(660, 120); await sleep(1000); }
-    if (cancelled) return close();
-    $("ovCount").textContent = "GO"; beep(990, 300);
-    rec = { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, move, variant, kind: S.kindOf(variant, asRef),
-      t: new Date().toISOString(), ua: navigator.userAgent, durationS: CFG.DURATION_S, samples: [] };
-    const t0 = performance.now(), dur = CFG.DURATION_S * 1000;
-    while (performance.now() - t0 < (FAST ? 10 : dur)) {
-      if (cancelled) { rec = null; return close(); }
-      const left = Math.ceil((dur - (performance.now() - t0)) / 1000);
-      $("ovCount").textContent = left; $("ovBar").style.width = (((performance.now() - t0) / dur) * 100).toFixed(1) + "%";
-      await sleep(50);
-    }
-    const done = rec; rec = null;
-    beep(990, 120); setTimeout(() => beep(1320, 200), 160);
-    if (SIM) done.samples = Synth.make(move, variant, Math.floor(Math.random() * 1e6)).samples;
-    close();
-    if (done.samples.length < CFG.RATE) { alert(`Only ${done.samples.length} motion readings came in. Is motion access allowed?`); return; }
+    const done = await U.record({ move, variant, kind: S.kindOf(variant, asRef),
+      top: `${m.name} · ${v.name}${asRef ? " · reference" : ""}`, prompt: v.prompt(m),
+      hint: variant === "still" || variant === "shake" ? "" : `Hold: ${m.grip}` });
+    if (!done) return;
     recs.push(done); save();
     if (done.kind === "reference") rebuildRefs();
     show(done, done.move); renderList(); renderMatrix();
-    function close() { $("overlay").classList.add("hidden"); }
   });
 
   // ---------- result ----------
   let shown = null;
-  const f = (x, d = 0) => (x == null || !isFinite(x) ? "–" : x.toFixed(d));
   function show(r, moveId) {
     shown = r;
     const res = cachedScore(r, moveId), m = S.MOVE[moveId];
@@ -267,7 +184,8 @@
     $("looks").innerHTML = ll.length ? "Looks most like: <b>" + (ll[0].move === "still" ? "still" : S.MOVE[ll[0].move].name) + "</b>" +
       (ll.length > 1 ? " · then " + ll.slice(1, 3).map((x) => `${x.move === "still" ? "still" : S.MOVE[x.move].name} (${f(x.dist, 2)})`).join(", ") : "")
       : "Looks most like: needs references";
-    $("notes").textContent = res.notes.filter((n) => n !== "didn't move").join(" · ");
+    const gs = res.P && res.P.gsign;
+    $("notes").textContent = [...res.notes.filter((n) => n !== "didn't move"), gs && gs.sign === -1 ? "gravity readings were flipped to the standard sign (iPhone-style)" : ""].filter(Boolean).join(" · ");
     $("toggleRef").textContent = r.kind === "reference" ? "Stop using as reference" : "Use as reference";
     $("toggleRef").disabled = r.repo || r.variant !== "good";
     $("delRec").disabled = !!r.repo;
@@ -293,26 +211,6 @@
     if (wasRef) rebuildRefs();
     $("result").classList.add("hidden"); shown = null; renderList(); renderMatrix();
   });
-
-  // Line plot on a canvas: series [{y, c}], optional marker indexes (reps)
-  function plot(cv, t, series, marks) {
-    const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
-    cv.width = W * dpr; cv.height = H * dpr;
-    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-    const all = series.flatMap((s) => s.y).filter(isFinite);
-    let lo = Math.min(...all), hi = Math.max(...all); if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
-    const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
-    const L = 34, T = t[t.length - 1] || 1, X = (x) => L + ((W - L - 6) * x) / T, Y = (y) => 6 + ((H - 22) * (hi - y)) / (hi - lo);
-    g.font = "10px system-ui"; g.fillStyle = "#8b90a3"; g.strokeStyle = "#2a2d38"; g.lineWidth = 1;
-    for (const v of [lo + pad, (lo + hi) / 2, hi - pad]) { g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - 6, Y(v)); g.stroke(); g.fillText(v.toFixed(Math.abs(hi - lo) < 10 ? 1 : 0), 2, Y(v) + 3); }
-    if (lo < 0 && hi > 0) { g.strokeStyle = "#444a5c"; g.beginPath(); g.moveTo(L, Y(0)); g.lineTo(W - 6, Y(0)); g.stroke(); }
-    for (let s = 0; s <= T; s += 2) g.fillText(s + "s", X(s) - 6, H - 4);
-    for (const s of series) {
-      g.strokeStyle = s.c; g.lineWidth = 1.5; g.beginPath();
-      s.y.forEach((y, i) => (i ? g.lineTo(X(t[i]), Y(y)) : g.moveTo(X(t[i]), Y(y)))); g.stroke();
-    }
-    if (marks) { g.fillStyle = "#ff5a6a"; for (const i of marks) { g.beginPath(); g.arc(X(t[i]), Y(series[0].y[i]), 4.5, 0, 7); g.fill(); } }
-  }
 
   // ---------- references table ----------
   function renderRefTable() {
@@ -357,13 +255,7 @@
   });
 
   // ---------- export / import ----------
-  function download(name, obj) {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type: "application/json" }));
-    a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-  }
-  const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
-  const pack = (list) => ({ app: "stretch-sense", version: 1, exported: new Date().toISOString(), config: CFG, recordings: list });
+  const download = U.download, stamp = U.stamp, pack = U.pack;
   $("export").addEventListener("click", () => download(`stretch-sense-${stamp()}.json`, pack(recs)));
   $("exportRefs").addEventListener("click", () => download(`references-${stamp()}.json`, pack(recs.filter((r) => r.kind === "reference"))));
   $("importBtn").addEventListener("click", () => $("importFile").click());

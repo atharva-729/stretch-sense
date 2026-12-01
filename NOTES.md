@@ -22,5 +22,10 @@ Not taken: the relay, phone link and QR code (multiplayer is out of scope), and 
 
 ## Sign conventions to watch
 
-- iOS and Android Chrome have historically reported `accelerationIncludingGravity` with opposite signs. The scorer only compares a recording against references from the same phone, so this doesn't matter within one device. References from one OS will **not** transfer to the other without a sign flip.
+- iOS and Android Chrome have historically reported `accelerationIncludingGravity` with opposite signs. Since references now come from a trainer's phone, `gravitySign()` in `stretch-core.js` fixes this for each recording. The orientation angles beta and gamma give the "up" direction in the phone's axes, `(-sin γ cos β, sin β, cos γ cos β)`. If the gravity readings point clearly the other way, gravity and linear acceleration are negated. The lab notes it when a recording was flipped. This was tested on synthetic data only; **TODO: confirm on a real iPhone and a real Android phone.**
+- `rotationRate` is assumed to have the same sign on both platforms. **TODO: check** by recording the same `torso_twist` on both.
 - `rotationRate` is stored as x = beta, y = gamma, z = alpha so that it lines up with the acceleration axes.
+
+## References come from a trainer
+
+The person building the lab isn't a fitness expert, so the references are recorded by a trainer on `trainer.html`. Each take is checked against the trainer's other takes for that move (moved, at least 2 reps, range and tempo within 0.7–1.4×, shape match ≥ 50%). The point is to get *consistent* references, not perfect ones.
