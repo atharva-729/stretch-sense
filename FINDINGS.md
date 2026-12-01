@@ -1,18 +1,33 @@
 # Findings: what a hand-held phone can tell us about a stretch
 
-> **Status: waiting for real recordings.** The per-move verdicts below are *expectations* until the test matrix from a real phone is pasted in. The only measured numbers so far are from **synthetic** motion, which checks that the pipeline works, not that the moves are detectable.
+> **Status: first real reference takes are in** (one trainer, iPhone, 2 takes per move, 1 for stand-up). Attempts and fakes (half range, too fast, shake, still) on a real phone are still to do. Until then the per-move verdicts lean on the reference takes plus expectations.
+
+## Real reference takes (trainer-1, iPhone)
+
+Source: `tests/refs-report.html`. Each take is scored against the trainer's **other** take of the same move, so a take never matches itself.
+
+| move | takes | reps per take | range per take | take vs other take (score) | verdict |
+|---|---|---|---|---|---|
+| overhead_reach | 2 | 2, 2 | 166°, 160° | 97, 97 | consistent |
+| shoulder_roll_chest | 2 | 7, 6 | 78°, 85° | 92, 91 | consistent |
+| torso_twist | 2 | 2, 2 | 290°, 297° (integrated gyro) | 97, 97 | consistent |
+| side_bend | 2 | 1, 2 | 232°, 158° | 56, 53 | **takes disagree: re-record** |
+| arm_circles | 2 | 5, 5 | 108°, 70° | 98, 93 | consistent |
+| stand_up | 1 | 3 | 1.34 m/s | – (needs a 2nd take) | needs more takes |
+
+- "Looks most like" picks the right move for 6 of 10 takes. With 2 takes per move it confuses torso twist with stand-up (stand-up has only one take) and side bend with overhead reach. More takes should help. A third take per move is the next step.
+- Mean pattern distance is 0.70 between takes of the same move and 1.13 between different moves. The moves are separable, but not by a wide margin.
 
 ## Per move
 
 | Move | Detectable? | Signal that works | For the group game? | Evidence |
 |---|---|---|---|---|
 | `overhead_reach` | expected: **yes** | tilt (a ~150° gravity sweep) | expected: yes | TODO |
-| `shoulder_roll_hand` | expected: **weak** | tilt (a few degrees of wobble) | TODO | TODO |
 | `shoulder_roll_chest` | expected: weak to yes | tilt plus rotation | TODO | TODO |
 | `torso_twist` | expected: **yes** | twist (rotation rate about the vertical; gravity barely moves) | expected: yes | TODO |
 | `side_bend` | expected: **yes** | tilt (roll) | expected: yes | TODO |
 | `arm_circles` | expected: **yes** | tilt (gravity goes all the way round) | expected: yes | TODO |
-| `stand_up` | expected: weak | bump (vertical acceleration) | TODO | TODO |
+| `stand_up` (repeated) | looks **yes** (3 clean reps in the one take) | lift (up/down speed) | TODO | 1 real take |
 
 Checkpoint 2 (rep counts ±1 for `overhead_reach`, `torso_twist`, `arm_circles`): **TODO**.
 Moves whose rep counts fail: **TODO**.
@@ -31,18 +46,17 @@ Source: `tests/test.html`, with 4 synthetic references per move and one syntheti
 
 | move | good | half_range | too_fast | shake | still | reps (expected) |
 |---|---|---|---|---|---|---|
-| overhead_reach | 93 | 56 | 50 | 10 | 0 | 2 (~2) |
-| shoulder_roll_hand | 97 | 81 | 63 | 36 | 0 | 4 (~5) |
-| shoulder_roll_chest | 99 | 86 | 68 | 41 | 0 | 5 (~5) |
-| torso_twist | 99 | 80 | 62 | 26 | 0 | 3 (~3) |
-| side_bend | 98 | 77 | 62 | 26 | 0 | 2 (~3) |
-| arm_circles | 98 | 56 | 26 | 18 | 0 | 6 (~6) |
-| stand_up | 100 | 86 | 74 | 32 | 0 | 1 (~1) |
+| overhead_reach | 98 | 72 | 69 | 10 | 0 | 2 (~2) |
+| shoulder_roll_chest | 99 | 88 | 73 | 41 | 0 | 5 (~5) |
+| torso_twist | 100 | 87 | 71 | 45 | 0 | 3 (~3) |
+| side_bend | 99 | 84 | 72 | 26 | 0 | 2 (~3) |
+| arm_circles | 100 | 56 | 26 | 18 | 0 | 6 (~6) |
+| stand_up | 100 | 89 | 82 | 26 | 0 | 3 (~3) |
 
 What this shows about the scorer:
-- **Anti-cheat works in principle.** Shake scores 10–41. Its pattern score is 0 and its smoothness is near 0 (for example against `arm_circles`: pattern 0, range 0.42, rhythm 0.38, smoothness 0.04). The range part is what keeps shake from scoring 0 on small moves.
+- **Anti-cheat works in principle.** Shake scores 10–45. Its pattern score is 0 and its smoothness is near 0 (for example against `arm_circles`: pattern 0, range 0.42, rhythm 0.38, smoothness 0.04). The range part is what keeps shake from scoring 0 on small moves.
 - **Still always scores 0** because of the activity check.
-- **Half range scores well on small moves** (shoulder rolls 81–86). Range is only 25% of the score, and the pattern match is fairly tolerant of amplitude when the motion itself is tiny. Expect the same on real data: for the shoulder rolls, half range and good will be hard to tell apart.
+- **Half range scores well on small moves** (87–89). Range is only 25% of the score, and the pattern match is fairly tolerant of amplitude when the motion itself is tiny. Expect the same on real data: for the shoulder rolls, half range and good will be hard to tell apart.
 - "Looks most like" picks the right move for every good synthetic attempt.
 
 ## Limits

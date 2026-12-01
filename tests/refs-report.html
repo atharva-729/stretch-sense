@@ -1,0 +1,54 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Reference report</title>
+<style>body{font:13px monospace;background:#111;color:#ddd;padding:12px} pre{white-space:pre-wrap}</style></head>
+<body><pre id="out">loading…</pre>
+<script src="../stretch-core.js"></script>
+<script>
+// Reference report on REAL recordings: everything listed in references/index.json.
+// For each take: sign fix, reps, range, period; then each take is scored against the OTHER takes of its move
+// (leave-one-out, so a take never matches itself), plus the "looks most like" check.
+// Open on the live site (…/tests/refs-report.html) or run headless with --allow-file-access-from-files.
+(async () => {
+  const S = StretchCore, lines = [], log = (s) => lines.push(s), out = document.getElementById("out");
+  // ?GYRO_SCALE=300&PATTERN_D0=1 … overrides CONFIG for trying settings
+  for (const [k, v] of new URLSearchParams(location.search)) if (k in S.CONFIG) S.CONFIG[k] = k === "LOOKS_BY_EXCESS" ? v === "true" : Number(v);
+  const over = [...new URLSearchParams(location.search)].map(([k, v]) => k + "=" + v).join(" ");
+  try {
+    const { files, recs } = await S.loadReferenceFiles("../");
+    log(`${recs.length} reference takes from ${files.map((f) => f.name).join(", ")}${over ? "   overrides: " + over : ""}`);
+    log(`phone(s): ${[...new Set(recs.map((r) => (r.ua.match(/\(([^)]*)\)/) || [])[1]))].join(" | ")}`);
+    log("");
+    log("move                 take  sign  ev/s  reps  range     period  rot°/s  jerk");
+    for (const m of S.MOVES) for (const [i, r] of recs.filter((x) => x.move === m.id).entries()) {
+      const P = S.preprocess(r), A = S.analyze(P, m, m.expect.period), dur = (r.samples.at(-1)[0] - r.samples[0][0]) / 1000;
+      log(`${m.id.padEnd(20)} ${String(i + 1).padStart(4)}  ${P.gsign.sign === -1 ? "flip" : " ok "}  ${(r.samples.length / dur).toFixed(0).padStart(4)}  ${String(A.reps).padStart(4)}  ${A.range.toFixed(m.signal === "lift" ? 2 : 0).padStart(6)}${m.signal === "lift" ? "m/s" : "°  "}  ${A.period == null ? "   –  " : A.period.toFixed(1).padStart(5) + "s"}  ${P.rotSpeed.toFixed(0).padStart(6)}  ${P.meanJerk.toFixed(1).padStart(5)}`);
+    }
+    log("");
+    log("Leave-one-out: each take scored against the other takes of its move");
+    log("move                 take  score  pattern range rhythm smooth  looks most like");
+    for (const m of S.MOVES) {
+      const mine = recs.filter((x) => x.move === m.id);
+      if (mine.length < 2) { log(`${m.id.padEnd(20)}  (only ${mine.length} take: needs 2+ for this check)`); continue; }
+      for (const [i, r] of mine.entries()) {
+        const refs = S.buildReferences(recs.filter((x) => x.id !== r.id));
+        const res = S.score(r, m.id, refs), p = res.parts, pc = (k) => (p[k] && p[k].score != null ? String(Math.round(p[k].score * 100)).padStart(5) : "  n/a");
+        const ll = (res.looksLike || []).slice(0, 2).map((x) => `${x.move} ${x.dist.toFixed(2)}`).join(", ");
+        log(`${m.id.padEnd(20)} ${String(i + 1).padStart(4)}  ${String(res.total).padStart(5)}  ${pc("pattern")}  ${pc("range")} ${pc("rhythm")}  ${pc("smoothness")}  ${ll}`);
+      }
+    }
+    let hit = 0, tot = 0; const same = [], cross = [];
+    for (const r of recs) {
+      if (recs.filter((x) => x.move === r.move).length < 2) continue;
+      const ll = S.looksLike(S.preprocess(r), S.buildReferences(recs.filter((x) => x.id !== r.id)));
+      tot++; if (ll[0] && ll[0].move === r.move) hit++;
+      for (const x of ll) (x.move === r.move ? same : cross).push(x.dist);
+    }
+    const mn = (a) => (a.reduce((p, c) => p + c, 0) / a.length).toFixed(2);
+    log(`SUMMARY looks-most-like right ${hit}/${tot} · mean DTW same move ${mn(same)} · other moves ${mn(cross)} (min other ${Math.min(...cross).toFixed(2)})`);
+    log("");
+    const missing = S.MOVES.filter((m) => recs.filter((x) => x.move === m.id).length < 3).map((m) => `${m.id} (${recs.filter((x) => x.move === m.id).length})`);
+    log(missing.length ? "Fewer than 3 takes: " + missing.join(", ") : "Every move has 3+ takes.");
+  } catch (e) { log("ERROR " + e.message); }
+  out.textContent = lines.join("\n");
+})();
+</script></body></html>

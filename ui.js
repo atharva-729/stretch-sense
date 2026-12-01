@@ -25,18 +25,15 @@
       for (const m of S.MOVES) for (let k = 1; k <= 3; k++) out.push({ ...root.Synth.make(m.id, "good", 100 + k), kind: "reference", id: `simref-${m.id}-${k}`, repo: true });
       return { refs: out, text: "SIM mode: synthetic references (not real data)." };
     }
-    const out = [];
-    try {
-      const idx = await (await fetch("references/index.json", { cache: "no-store" })).json();
-      for (const f of idx.files || []) {
-        try {
-          const d = await (await fetch("references/" + f, { cache: "no-store" })).json();
-          const list = Array.isArray(d) ? d : d.recordings || [];
-          out.push(...list.filter((r) => r.kind === "reference").map((r) => ({ ...r, repo: true })));
-        } catch (e) { console.warn("reference file failed", f, e); }
-      }
-      return { refs: out, text: out.length ? `${out.length} shipped with the site (references/), plus references saved on this phone.` : "None shipped with the site yet: using references saved on this phone." };
-    } catch { return { refs: out, text: "None shipped with the site yet: using references saved on this phone." }; }
+    const { files, recs } = await S.loadReferenceFiles();
+    const refs = recs.map((r) => ({ ...r, repo: true }));
+    return { refs, files, text: refs.length ? `${refs.length} takes shipped with the site (${files.map((f) => f.name).join(", ")}), plus any saved on this phone.` : "None shipped with the site yet: using references saved on this phone." };
+  }
+
+  // GitHub's upload page for references/ (only works on the GitHub Pages site, for someone with access to the repo)
+  function uploadUrl() {
+    const m = location.hostname.match(/^([\w-]+)\.github\.io$/);
+    return m ? `https://github.com/${m[1]}/${location.pathname.split("/").filter(Boolean)[0]}/upload/main/references` : null;
   }
 
   // ---------- sensors ----------
@@ -150,5 +147,5 @@
     try { const q = root.qrcode(0, "M"); q.addData(location.href.split("#")[0]); q.make(); document.getElementById("qrSvg").innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); box.classList.remove("hidden"); } catch {}
   })();
 
-  root.StretchUI = { $, SIM, FAST, store, loadRepoRefs, enableSensors, sensorStatus, beep, bindOverlay, record, plot, download, stamp, pack, fmt };
+  root.StretchUI = { $, uploadUrl, SIM, FAST, store, loadRepoRefs, enableSensors, sensorStatus, beep, bindOverlay, record, plot, download, stamp, pack, fmt };
 })(typeof self !== "undefined" ? self : this);

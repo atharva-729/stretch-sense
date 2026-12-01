@@ -28,7 +28,7 @@
     }
   }
   const BASE = { overhead_reach: [160, 4.5], shoulder_roll_hand: [16, 2], shoulder_roll_chest: [12, 2], torso_twist: [80, 3],
-    side_bend: [55, 4], arm_circles: [360, 1.6], stand_up: [100, 10] };
+    side_bend: [55, 4], arm_circles: [360, 1.6], stand_up: [100, 4] };
 
   // -> recording with raw ~60 Hz rows, in the lab's format
   function make(move, variant, seed = 1, durS = 10) {
@@ -58,7 +58,9 @@
         const speed = Math.hypot(...gyro) * RAD; // rad/s; arm ~0.6 m -> centripetal-ish wobble
         const jitter = variant === "too_fast" ? 0.6 : 0.12;
         lin = [0.6 * speed * speed * 0.3 + jitter * gauss(r), jitter * gauss(r), jitter * gauss(r)];
-        if (sp.bump) { const b = Math.exp(-((t - 4) ** 2) / 0.3) * 3.5 - Math.exp(-((t - 5) ** 2) / 0.3) * 2.5; lin = lin.map((v, i) => v + (sp.g0[i] / 9.81) * b * sp.bump); gyro = gyro.map((v) => v * 0.2); }
+        if (sp.bump) { // repeated stand up (up then brake) and sit down (down then brake), one cycle per P seconds
+          const ph = (tt % P) / P, pulse = (c) => Math.exp(-(((ph - c) * P) ** 2) / 0.08);
+          const b = 3 * (pulse(0.1) - pulse(0.25) - pulse(0.6) + pulse(0.75)); lin = lin.map((v, i) => v + (sp.g0[i] / 9.81) * b * sp.bump); gyro = gyro.map((v) => v * 0.2); }
       }
       const gi = g.map((v, i) => v + lin[i] + 0.03 * gauss(r));
       const ro = gyro.map((v) => v + 0.3 * gauss(r));

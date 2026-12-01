@@ -14,8 +14,10 @@
     COUNTDOWN_S: 3,
     GRAVITY_LP_HZ: 2.5,       // low-pass on accelerationIncludingGravity -> gravity (= tilt). Zero-phase.
     JERK_LP_HZ: 8,            // low-pass on linear acceleration before taking its derivative
-    BUMP_LP_HZ: 1.5,          // low-pass on vertical linear acceleration for stand_up
-    GYRO_SCALE: 150,
+    LIFT_LP_HZ: 2,            // stand_up: low-pass on vertical acceleration before integrating to speed
+    LIFT_HP_HZ: 0.15,         // stand_up: drift below this is removed from the speed
+    GYRO_LP_HZ: 3,            // low-pass on rotation rate (raw phone gyro is jittery) for twist and pattern matching
+    GYRO_SCALE: 600,          // deg/s that counts as "1" when gyro and gravity are mixed for pattern matching (from real takes: a lighter gyro keeps same-move takes closer)
     SIGN_MIN_AGREE: 3,        // m/s²: gravity must point clearly against the orientation angles before it is flipped          // deg/s that counts as "1" when gyro and gravity are mixed for pattern matching
 
     // Activity check: the attempt counts as "didn't move" if BOTH are below their floor
@@ -29,7 +31,10 @@
     // Pattern match (DTW on single cycles)
     CYCLE_POINTS: 40,         // each cycle is resampled to this many points
     DTW_BAND: 0.2,            // Sakoe-Chiba band, fraction of the cycle
-    PATTERN_D0: 0.5,          // mean DTW distance at which the pattern score reaches 0 (0 distance = 1)
+    PATTERN_D0: 0.6,          // DTW distance BEYOND the references' own spread at which the pattern score reaches 0
+    PATTERN_BAR: 0.7,         // used instead of the references' own spread while a move has fewer than 2 takes
+    CIRCLE_DEG: 300,          // a tilt that keeps turning past this many degrees is treated as circles
+    LOOKS_BY_EXCESS: false,   // "looks most like": rank by raw DTW distance (false) or by distance beyond each move's spread (true)
 
     RANGE_FULL_AT: 0.85,      // reaching this fraction of the reference range already scores 1
     TEMPO_ZERO_RATIO: 2,      // a period 2x faster (or slower) than the reference scores 0 on tempo
@@ -41,13 +46,11 @@
   // signal: which 1-D "main signal" the move is judged on
   //   tilt  = angle of gravity along its main direction of change (degrees)
   //   twist = rotation angle about the main gyro axis, integrated rotation rate (degrees)
-  //   bump  = linear acceleration along gravity (m/s²)
+  //   lift  = up/down speed: linear acceleration along gravity, integrated, slow drift removed (m/s). One peak per stand-up.
   // minPeriod: shortest believable time between two reps (s). expect: used only until references exist.
   const MOVES = [
     { id: "overhead_reach", name: "Overhead reach", grip: "Right hand", how: "Arm from your side to overhead and back, slowly",
       signal: "tilt", minPeriod: 1.5, expect: { range: 150, period: 4 } },
-    { id: "shoulder_roll_hand", name: "Shoulder roll (phone in hand)", grip: "Right hand, arm hanging relaxed", how: "Roll your shoulders, about 1 roll per 2 s",
-      signal: "tilt", minPeriod: 0.8, expect: { range: 15, period: 2 } },
     { id: "shoulder_roll_chest", name: "Shoulder roll (phone on chest)", grip: "Phone pressed flat to the right side of your chest", how: "Roll your shoulders, about 1 roll per 2 s",
       signal: "tilt", minPeriod: 0.8, expect: { range: 10, period: 2 } },
     { id: "torso_twist", name: "Torso twist", grip: "Both hands, phone at chest", how: "Twist left and right",
@@ -56,8 +59,8 @@
       signal: "tilt", minPeriod: 1.2, expect: { range: 50, period: 4 } },
     { id: "arm_circles", name: "Arm circles", grip: "Right hand, arm straight", how: "Big arm circles",
       signal: "tilt", minPeriod: 0.5, expect: { range: 150, period: 1.5 } },
-    { id: "stand_up", name: "Stand up (optional)", grip: "Right hand", how: "Stand up from a chair (once)",
-      signal: "bump", minPeriod: 3, rhythm: false, expect: { range: 3, period: null } },
+    { id: "stand_up", name: "Stand up and sit down", grip: "Right hand", how: "Stand up from the chair and sit back down, again and again",
+      signal: "lift", minPeriod: 2, expect: { range: 1.2, period: 4 } },
   ];
   const MOVE = Object.fromEntries(MOVES.map((m) => [m.id, m]));
 
@@ -106,6 +109,11 @@
     const c = center || [0, 0, 0], M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
     for (const v of vs) { const d = [v[0] - c[0], v[1] - c[1], v[2] - c[2]]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) M[i][j] += d[i] * d[j]; }
     return M;
+  }
+  function unwrap(x) { // remove ±360° jumps from an angle series
+    const y = x.slice(); let off = 0;
+    for (let i = 1; i < x.length; i++) { const d = x[i] - x[i - 1]; if (d > 180) off -= 360; else if (d < -180) off += 360; y[i] = x[i] + off; }
+    return y;
   }
   function detrend(x) { // remove the least-squares line
     const n = x.length; if (n < 2) return x.slice();
@@ -172,7 +180,7 @@
     const grav = lowpass3(rs.g, CONFIG.GRAVITY_LP_HZ, R);
     const u = grav.map(unit);
     const lin = rs.a || rs.g.map((g, k) => [g[0] - grav[k][0], g[1] - grav[k][1], g[2] - grav[k][2]]);
-    const gyro = rs.r;
+    const gyro = rs.r, gyroS = lowpass3(gyro, CONFIG.GYRO_LP_HZ, R);
     // tilt angles from gravity (for display): pitch = forward/back, roll = left/right
     const pitch = u.map((v) => Math.atan2(v[1], Math.hypot(v[0], v[2])) * DEG);
     const roll = u.map((v) => Math.atan2(-v[0], v[2]) * DEG);
@@ -183,7 +191,7 @@
     const jerk = [];
     for (let k = 1; k < n; k++) jerk.push(norm([0, 1, 2].map((i) => (linS[k][i] - linS[k - 1][i]) * R)));
     const meanJerk = mean(jerk);
-    return { ok: true, gsign: gs, n, t: rs.t, raw: rs.g, grav, u, lin, gyro, pitch, roll, rotSpeed, linRms, meanJerk, hasLinear: !!rs.a };
+    return { ok: true, gsign: gs, n, t: rs.t, raw: rs.g, grav, u, lin, gyro, gyroS, pitch, roll, rotSpeed, linRms, meanJerk, hasLinear: !!rs.a };
   }
 
   // The 1-D main signal for a move (see MOVES.signal)
@@ -191,30 +199,36 @@
     const R = CONFIG.RATE;
     let s, axis;
     if (move.signal === "twist") {
-      axis = topEigen(scatter(P.gyro));
-      const w = P.gyro.map((g) => dot(g, axis));
+      axis = topEigen(scatter(P.gyroS));
+      const w = P.gyroS.map((g) => dot(g, axis));
       let acc = 0; const th = w.map((v) => (acc += v / R));
       s = detrend(th);
-    } else if (move.signal === "bump") {
-      s = lowpass(P.lin.map((v, k) => dot(v, P.u[k])), CONFIG.BUMP_LP_HZ, R).map(Math.abs);
+    } else if (move.signal === "lift") {
+      // up is +u after the gravity sign fix, so standing up is a positive speed hump and sitting down a negative one
+      const a = lowpass(P.lin.map((v, k) => dot(v, P.u[k])), CONFIG.LIFT_LP_HZ, R);
+      let acc = 0; const v = a.map((x) => (acc += x / R));
+      const slow = lowpass(v, CONFIG.LIFT_HP_HZ, R);
+      s = v.map((x, k) => x - slow[k]);
       axis = null;
     } else {
       // tilt: direction in which gravity (as a unit vector) changes the most, made perpendicular to the mean direction
       const m = [0, 1, 2].map((i) => mean(P.u.map((v) => v[i])));
       let e = topEigen(scatter(P.u, m));
-      axis = e;
+      axis = e; s = null;
       if (norm(m) > 0.2) {
         // angle in the plane (mean direction, main direction): no fold at 90°, so big arcs like overhead_reach stay intact
         const c = unit(m), d = dot(e, c); e = unit([e[0] - d * c[0], e[1] - d * c[1], e[2] - d * c[2]]); axis = e;
-        s = P.u.map((v) => Math.atan2(dot(v, e), dot(v, c)) * DEG);
-      } else {
+        s = unwrap(P.u.map((v) => Math.atan2(dot(v, e), dot(v, c)) * DEG));
+        if (Math.max(...s) - Math.min(...s) > CONFIG.CIRCLE_DEG) s = null; // keeps turning one way: whole circles
+      }
+      if (!s) {
         // gravity sweeps whole circles (mean ~ 0): the sine-like projection gives one smooth cycle per circle
         s = P.u.map((v) => Math.asin(Math.max(-1, Math.min(1, dot(v, e)))) * DEG);
       }
     }
     // sign: make the start of the recording the "low" side, so a rep is a peak
     const head = s.slice(0, Math.max(5, Math.round(0.5 * R)));
-    if (move.signal !== "bump" && mean(head) > median(s)) s = s.map((v) => -v);
+    if (move.signal !== "lift" && mean(head) > median(s)) s = s.map((v) => -v);
     return { s, axis };
   }
 
@@ -241,7 +255,7 @@
     const R = CONFIG.RATE;
     const { s, axis } = mainSignal(P, move);
     const range = quantile(s, 0.95) - quantile(s, 0.05);
-    const prom = Math.max(CONFIG.PEAK_PROM_FRAC * range, move.signal === "bump" ? 1 : CONFIG.PEAK_PROM_MIN);
+    const prom = Math.max(CONFIG.PEAK_PROM_FRAC * range, move.signal === "lift" ? 0.1 : CONFIG.PEAK_PROM_MIN);
     const peaks = findPeaks(s, Math.round(move.minPeriod * R), prom).map((p) => p.i);
     const intervals = [];
     for (let k = 1; k < peaks.length; k++) intervals.push((peaks[k] - peaks[k - 1]) / R);
@@ -257,7 +271,7 @@
       for (let k = 0; k < N; k++) {
         const x = lo + ((hi - lo) * k) / (N - 1), i = Math.floor(x), f = x - i, j = Math.min(i + 1, P.n - 1);
         const v = (arr, d) => arr[i][d] + (arr[j][d] - arr[i][d]) * f;
-        cyc.push([v(P.u, 0), v(P.u, 1), v(P.u, 2), v(P.gyro, 0) / CONFIG.GYRO_SCALE, v(P.gyro, 1) / CONFIG.GYRO_SCALE, v(P.gyro, 2) / CONFIG.GYRO_SCALE]);
+        cyc.push([v(P.u, 0), v(P.u, 1), v(P.u, 2), v(P.gyroS, 0) / CONFIG.GYRO_SCALE, v(P.gyroS, 1) / CONFIG.GYRO_SCALE, v(P.gyroS, 2) / CONFIG.GYRO_SCALE]);
       }
       cycles.push(cyc);
     }
@@ -305,8 +319,10 @@
       const period = periods.length ? median(periods) : move.expect.period;
       // re-cut single-rep references with the reference period so their cycles are comparable
       for (const x of items) if (x.A.period == null) x.A = analyze(x.P, move, period);
+      // how close the takes are to EACH OTHER (each take vs the other takes); the bar for "same pattern"
+      const self = items.length < 2 ? [] : items.map((x) => patternDistance(x.A.cycles, items.filter((y) => y !== x).flatMap((y) => y.A.cycles))).filter((d) => d != null);
       out[move.id] = {
-        n: items.length, ids: items.map((x) => x.id),
+        n: items.length, ids: items.map((x) => x.id), selfDist: self.length ? median(self) : CONFIG.PATTERN_BAR,
         range: median(items.map((x) => x.A.range)), period, jerk: median(items.map((x) => x.P.meanJerk)),
         reps: items.map((x) => x.A.reps), cycles: items.flatMap((x) => x.A.cycles),
       };
@@ -337,13 +353,13 @@
       const d = patternDistance(A.cycles, ref.cycles);
       res.parts.pattern = d == null
         ? { score: 0, dist: null, why: A.reps ? "reps cut off at the edges" : "no reps found" }
-        : { score: clamp01(1 - d / CONFIG.PATTERN_D0), dist: d, cycles: A.cycles.length, refCycles: ref.cycles.length };
+        : { score: clamp01(1 - Math.max(0, d - ref.selfDist) / CONFIG.PATTERN_D0), dist: d, self: ref.selfDist, cycles: A.cycles.length, refCycles: ref.cycles.length };
     } else res.parts.pattern = { score: null, why: "no references yet" };
 
     // 3. Range
     const refRange = ref ? ref.range : move.expect.range;
     res.parts.range = { score: clamp01(A.range / (CONFIG.RANGE_FULL_AT * refRange)), amp: A.range, ref: refRange, fromRef: !!ref,
-      unit: move.signal === "bump" ? "m/s²" : "°" };
+      unit: move.signal === "lift" ? " m/s" : "°" };
 
     // 4. Rhythm: steadiness (1 - CV of rep intervals) and tempo vs the reference period
     if (move.rhythm === false) res.parts.rhythm = { score: null, why: "single movement" };
@@ -375,9 +391,9 @@
       const ref = refs[move.id]; if (!ref) continue;
       const A = analyze(P, move, ref.period);
       const d = patternDistance(A.cycles, ref.cycles);
-      if (d != null) out.push({ move: move.id, dist: d });
+      if (d != null) out.push({ move: move.id, dist: d, excess: d - ref.selfDist });
     }
-    return out.sort((a, b) => a.dist - b.dist);
+    return out.sort((a, b) => (CONFIG.LOOKS_BY_EXCESS ? a.excess - b.excess : a.dist - b.dist));
   }
 
   // Trainer quality check for a new reference take, against the takes already kept for that move.
@@ -391,7 +407,7 @@
     const A = analyze(P, move, prev ? prev.period : move.expect.period);
     const wantReps = move.rhythm === false ? 1 : 2;
     checks.push({ name: "Reps", ok: A.reps >= wantReps, text: `${A.reps} found${A.reps < wantReps ? `, need at least ${wantReps} in ${CONFIG.DURATION_S} s` : ""}` });
-    const unit = move.signal === "bump" ? " m/s²" : "°", d = move.signal === "bump" ? 1 : 0;
+    const unit = move.signal === "lift" ? " m/s" : "°", d = move.signal === "lift" ? 2 : 0;
     if (prev) {
       const rr = A.range / prev.range;
       checks.push({ name: "Range", ok: rr > 0.7 && rr < 1.4, text: `${A.range.toFixed(d)}${unit} vs ${prev.range.toFixed(d)}${unit} in your other takes` });
@@ -405,7 +421,42 @@
     return { verdict, checks, A, P };
   }
 
+  // ======================================================================================
+  // Reference files: everything in references/. On GitHub Pages the folder is listed through the GitHub API and the
+  // files are read straight from the repo, so a file uploaded to references/ counts at once (no index edit, no
+  // deploy wait). references/index.json (kept up to date by a GitHub Action) is the fallback, e.g. when the API's
+  // hourly limit is used up or the page is opened locally.
+  // -> [{ name, url }]
+  // ======================================================================================
+  async function referenceFiles(base = "") {
+    const out = new Map();
+    const m = typeof location !== "undefined" && location.hostname.match(/^([\w-]+)\.github\.io$/);
+    if (m) {
+      const repo = location.pathname.split("/").filter(Boolean)[0];
+      try {
+        const list = await (await fetch(`https://api.github.com/repos/${m[1]}/${repo}/contents/references`, { cache: "no-store" })).json();
+        if (Array.isArray(list)) for (const x of list) if (/\.json$/i.test(x.name) && x.name !== "index.json") out.set(x.name, x.download_url);
+      } catch {}
+    }
+    try {
+      const idx = await (await fetch(base + "references/index.json", { cache: "no-store" })).json();
+      for (const f of idx.files || []) if (!out.has(f)) out.set(f, base + "references/" + f);
+    } catch {}
+    return [...out].map(([name, url]) => ({ name, url }));
+  }
+  // Load every reference recording from those files (duplicates by id dropped)
+  async function loadReferenceFiles(base = "") {
+    const files = await referenceFiles(base), seen = new Set(), recs = [];
+    for (const f of files) {
+      try {
+        const d = await (await fetch(f.url, { cache: "no-store" })).json();
+        for (const r of Array.isArray(d) ? d : d.recordings || []) if (r && r.kind === "reference" && !seen.has(r.id)) { seen.add(r.id); recs.push({ ...r, file: f.name }); }
+      } catch (e) { if (typeof console !== "undefined") console.warn("reference file failed", f.name, e); }
+    }
+    return { files, recs };
+  }
+
   const api = { CONFIG, MOVES, MOVE, VARIANTS, kindOf, resample, preprocess, mainSignal, findPeaks, analyze, dtw, patternDistance,
-    buildReferences, score, looksLike, checkReference, gravitySign, lowpass, median, quantile };
+    buildReferences, score, looksLike, checkReference, gravitySign, referenceFiles, loadReferenceFiles, lowpass, median, quantile };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.StretchCore = api;
 })(typeof self !== "undefined" ? self : this);

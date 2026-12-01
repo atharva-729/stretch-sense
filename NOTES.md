@@ -17,15 +17,25 @@ Not taken: the relay, phone link and QR code (multiplayer is out of scope), and 
 
 ## Test phone
 
-- Model and OS: **TODO, fill in at Checkpoint 1** (the lab prints the user agent at the bottom of the page)
-- Motion events per second, and whether `acceleration` and `rotationRate` are present: **TODO** (shown under the Record button)
+- First real takes (`references/trainer-1.json`) came from an **iPhone on iOS 18.7, Safari**. That phone gives about **60 motion events/s** and provides `acceleration`, `rotationRate` and the orientation angles.
+- The iPhone's gravity readings came out **flipped** relative to the standard convention on all 11 takes. This confirms the iOS sign difference, and `gravitySign()` corrected every take.
 
 ## Sign conventions to watch
 
-- iOS and Android Chrome have historically reported `accelerationIncludingGravity` with opposite signs. Since references now come from a trainer's phone, `gravitySign()` in `stretch-core.js` fixes this for each recording. The orientation angles beta and gamma give the "up" direction in the phone's axes, `(-sin γ cos β, sin β, cos γ cos β)`. If the gravity readings point clearly the other way, gravity and linear acceleration are negated. The lab notes it when a recording was flipped. This was tested on synthetic data only; **TODO: confirm on a real iPhone and a real Android phone.**
+- iOS and Android Chrome have historically reported `accelerationIncludingGravity` with opposite signs. Since references now come from a trainer's phone, `gravitySign()` in `stretch-core.js` fixes this for each recording. The orientation angles beta and gamma give the "up" direction in the phone's axes, `(-sin γ cos β, sin β, cos γ cos β)`. If the gravity readings point clearly the other way, gravity and linear acceleration are negated. The lab notes it when a recording was flipped. It has been confirmed on a real iPhone (every take flipped); **TODO: confirm on an Android phone** (expected: no flip).
 - `rotationRate` is assumed to have the same sign on both platforms. **TODO: check** by recording the same `torso_twist` on both.
 - `rotationRate` is stored as x = beta, y = gamma, z = alpha so that it lines up with the acceleration axes.
 
 ## References come from a trainer
 
 The person building the lab isn't a fitness expert, so the references are recorded by a trainer on `trainer.html`. Each take is checked against the trainer's other takes for that move (moved, at least 2 reps, range and tempo within 0.7–1.4×, shape match ≥ 50%). The point is to get *consistent* references, not perfect ones.
+
+## Changes after the first real takes
+
+- 2 takes labelled `shoulder_roll_hand` were actually arm circles (recorded under the wrong move by mistake). They were relabelled `arm_circles` in `references/trainer-1.json` (marked with a `relabelled` field). `shoulder_roll_hand` was dropped: `shoulder_roll_chest` covers shoulder rolls.
+- `stand_up` is now repeated standing up and sitting down. It's judged on up/down speed (`lift`), with one rep per stand-up.
+- The real data changed three settings:
+  - The rotation rate is low-passed (3 Hz) before pattern matching, because the raw gyro is jittery.
+  - The gyro's weight in the pattern match was lowered (`GYRO_SCALE` 150 → 600). Same-move takes came out closer (mean DTW 0.70 vs 1.13 for other moves).
+  - The tilt angle is unwrapped, so big side bends don't jump at ±180°. Tilt that keeps turning one way is treated as circles.
+- Pattern score is now relative: "as close as the trainer's own takes are to each other" scores 100. While a move has fewer than 2 takes, a fixed bar (`PATTERN_BAR`) stands in.

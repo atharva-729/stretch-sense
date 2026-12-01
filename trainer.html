@@ -25,7 +25,7 @@
       <li>Do each move the way you want people to do it, <b>3 times</b> (3 takes of 10 s each).</li>
       <li>The takes don't have to be perfect. They need to be <b>the same each time</b>: same grip, same range, same pace.</li>
       <li>After each take you get a quick check against your other takes. Keep it or redo it.</li>
-      <li>When you're done, tap <b>Export reference pack</b> and send the file over, so it can ship with the site for everyone.</li>
+      <li>When you're done: <b>Export reference pack</b>, then <b>Upload it to the site</b>. That's it: every phone scores against your takes from then on.</li>
     </ul>
   </div>
 
@@ -58,8 +58,10 @@
     <div class="card">
       <div class="lbl">Your name or label (optional, goes into the pack)</div>
       <input type="text" id="who" placeholder="e.g. trainer-1">
-      <div class="row"><button id="export" class="primary">Export reference pack</button></div>
+      <div class="row"><button id="export" class="primary">1 · Export reference pack</button></div>
+      <div class="row"><button id="upload">2 · Upload it to the site</button></div>
       <div class="small" id="exportInfo"></div>
+      <div class="small" style="margin-top:6px">Step 2 opens GitHub's upload page for the site's <code>references/</code> folder. Pick the file you just exported and tap <b>Commit changes</b>. Every phone uses it from then on, with nothing else to do. No GitHub access? Send the file to whoever runs the site, or load it on any phone with <b>Import JSON</b> in the lab.</div>
     </div>
   </div>
 
@@ -104,7 +106,7 @@
         ${n ? `<button data-clear="${m.id}">Clear ${n}</button>` : ""}</div></div>`;
     }).join("");
     const total = S.MOVES.reduce((a, m) => a + Math.min(refsOf(m.id).length, TARGET), 0);
-    $("exportInfo").textContent = `${recs.filter((r) => r.kind === "reference").length} takes kept · ${S.MOVES.filter((m) => refsOf(m.id).length >= TARGET).length} of ${S.MOVES.length} moves done (stand up is optional)`;
+    $("exportInfo").textContent = `${recs.filter((r) => r.kind === "reference").length} takes kept · ${S.MOVES.filter((m) => refsOf(m.id).length >= TARGET).length} of ${S.MOVES.length} moves done`;
   }
   $("moves").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
@@ -142,6 +144,10 @@
     if (!list.length) { alert("No takes kept yet."); return; }
     const who = $("who").value.trim().replace(/[^\w-]+/g, "-").slice(0, 30);
     U.download(`references-${who ? who + "-" : ""}${U.stamp()}.json`, U.pack(list, { who: who || null }));
+  });
+  $("upload").addEventListener("click", () => {
+    const u = U.uploadUrl();
+    if (u) window.open(u, "_blank"); else alert("Upload works from the GitHub Pages site. Here, put the exported file in the references/ folder of the repo.");
   });
   window.__trainer = { get recs() { return recs; } }; // for tests
 })();

@@ -17,7 +17,7 @@
   for (const m of S.MOVES) {
     const sc = {};
     for (const v of ["good", "half_range", "too_fast", "shake", "still"]) sc[v] = S.score(Synth.make(m.id, v, 7), m.id, R);
-    const g = sc.good, exp = m.id === "stand_up" ? 1 : Math.round(10 / Synth.BASE[m.id][1]);
+    const g = sc.good, exp = Math.round(10 / Synth.BASE[m.id][1]);
     const ll = g.looksLike[0] ? g.looksLike[0].move : "-";
     log(`${m.id.padEnd(20)} | ${R[m.id].reps.join(",").padEnd(13)} | ${["good", "half_range", "too_fast", "shake", "still"].map((v) => String(sc[v].total).padStart(4)).join(" ")}      | ${String(g.A.reps).padStart(2)} (~${exp})        | ${ll}`);
     for (const v of ["half_range", "too_fast", "shake", "still"]) if (!(g.total > sc[v].total + 10)) fails.push(`${m.id}: good ${g.total} not clearly above ${v} ${sc[v].total}`);

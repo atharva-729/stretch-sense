@@ -129,7 +129,7 @@
   function renderPickers() {
     const m = S.MOVE[move];
     $("moveInfo").innerHTML = `<b>Hold:</b> ${m.grip}<br><b>Do:</b> ${S.VARIANTS.find((v) => v.id === variant).prompt(m)}<br>Judged on: ${
-      { tilt: "tilt of the phone (gravity direction)", twist: "twisting (integrated rotation rate)", bump: "up/down acceleration" }[m.signal]}`;
+      { tilt: "tilt of the phone (gravity direction)", twist: "twisting (integrated rotation rate)", lift: "up/down speed (standing up)" }[m.signal]}`;
     for (const b of $("variant").children) b.classList.toggle("on", b.dataset.v === variant);
     $("asRef").disabled = variant !== "good"; if (variant !== "good") $("asRef").checked = false;
   }
@@ -181,7 +181,7 @@
     if (!res.moved) $("parts").innerHTML = `<tr><td colspan="2" class="small">Activity check failed: mean rotation under ${CFG.ACTIVITY_MIN_ROT_DPS} °/s and linear acceleration under ${CFG.ACTIVITY_MIN_LIN} m/s². Score 0.</td></tr>`;
     else $("parts").innerHTML =
       row("pattern", "Pattern", p.pattern.dist != null ? `DTW ${f(p.pattern.dist, 2)} · ${p.pattern.cycles} cycles vs ${p.pattern.refCycles} ref cycles` : p.pattern.why || "") +
-      row("range", "Range", `${f(p.range.amp, p.range.unit === "°" ? 0 : 1)}${p.range.unit} vs ${p.range.fromRef ? "ref" : "expected"} ${f(p.range.ref, p.range.unit === "°" ? 0 : 1)}${p.range.unit}`) +
+      row("range", "Range", `${f(p.range.amp, p.range.unit === "°" ? 0 : 2)}${p.range.unit} vs ${p.range.fromRef ? "ref" : "expected"} ${f(p.range.ref, p.range.unit === "°" ? 0 : 2)}${p.range.unit}`) +
       row("rhythm", "Rhythm", p.rhythm.why && p.rhythm.score == null ? p.rhythm.why
         : `${p.rhythm.reps} reps · ${f(p.rhythm.period, 1)} s apart · steady ${f(p.rhythm.steady == null ? null : p.rhythm.steady * 100)} · tempo ${f(p.rhythm.tempo == null ? null : p.rhythm.tempo * 100)} (ref ${f(p.rhythm.refPeriod, 1)} s)${p.rhythm.why ? " · " + p.rhythm.why : ""}`) +
       row("smoothness", "Smoothness", `jerk ${f(p.smoothness.jerk, 1)} m/s³${p.smoothness.ref ? ` vs ref ${f(p.smoothness.ref, 1)}` : ""}${p.smoothness.why ? " · " + p.smoothness.why : ""}`);
@@ -198,7 +198,7 @@
     const P = res.P;
     if (!P.ok) return;
     const A = res.A;
-    $("mainInfo").textContent = A ? `${A.reps} reps · amplitude ${f(A.range, m.signal === "bump" ? 1 : 0)}${m.signal === "bump" ? " m/s²" : "°"} · average period ${f(A.period, 1)} s` : "";
+    $("mainInfo").textContent = A ? `${A.reps} reps · amplitude ${f(A.range, m.signal === "lift" ? 2 : 0)}${m.signal === "lift" ? " m/s" : "°"} · average period ${f(A.period, 1)} s` : "";
     if (A) plot($("pMain"), P.t, [{ y: A.s, c: "#ffc23d" }], A.peaks);
     plot($("pGrav"), P.t, [0, 1, 2].map((i) => ({ y: P.grav.map((v) => v[i]), c: COLORS[i] })));
     plot($("pGyro"), P.t, [0, 1, 2].map((i) => ({ y: P.gyro.map((v) => v[i]), c: COLORS[i] })));
@@ -221,7 +221,7 @@
   function renderRefTable() {
     $("refTable").innerHTML = S.MOVES.map((m) => {
       const r = refs[m.id];
-      return `<tr><td>${m.name}</td><td>${r ? `${r.n} refs · range ${f(r.range, m.signal === "bump" ? 1 : 0)} · period ${f(r.period, 1)} s · reps ${r.reps.join(",")}` : '<span class="bad">none yet</span>'}</td></tr>`;
+      return `<tr><td>${m.name}</td><td>${r ? `${r.n} refs · range ${f(r.range, m.signal === "lift" ? 2 : 0)} · period ${f(r.period, 1)} s · reps ${r.reps.join(",")}` : '<span class="bad">none yet</span>'}</td></tr>`;
     }).join("");
   }
 

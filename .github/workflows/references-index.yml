@@ -1,0 +1,22 @@
+# Keeps references/index.json listing every reference file, so a file uploaded to references/ needs no other step.
+# (The site also lists the folder through the GitHub API; index.json is the fallback.)
+name: Update references index
+on:
+  push:
+    paths: ["references/**", "!references/index.json"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rebuild index.json
+        run: python3 -c "import json,os; f=sorted(x for x in os.listdir('references') if x.endswith('.json') and x!='index.json'); json.dump({'files':f},open('references/index.json','w'),indent=1); print(f)"
+      - name: Commit if it changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add references/index.json
+          git diff --cached --quiet || (git commit -m "Update references index" && git push)
