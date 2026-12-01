@@ -1,3 +1,74 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=lab.html"><title>Stretch Sense</title></head>
-<body><a href="lab.html">Open the Stretch Lab</a></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stretch Sense</title>
+<link rel="stylesheet" href="phone.css">
+<style>
+  body { max-width:760px; margin:0 auto; user-select:auto; -webkit-user-select:auto; }
+  h1 { font-size:28px; margin-top:10px; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:560px) { .pair { grid-template-columns:1fr; } }
+  .qr { background:#fff; border-radius:12px; padding:10px; width:220px; max-width:100%; margin:10px auto; }
+  .qr svg { display:block; width:100%; height:auto; }
+  .url { font-size:12px; color:var(--dim); word-break:break-all; text-align:center; }
+  .big { display:block; text-decoration:none; }
+  .big button { font-size:18px; padding:18px; }
+  ol { padding-left:20px; color:var(--dim); } ol b { color:var(--ink); }
+</style>
+</head>
+<body>
+  <h1>Stretch Sense</h1>
+  <div class="sub">Score a stretch using only the phone's motion sensors. No camera. Runs on the phone, nothing is uploaded.</div>
+
+  <div id="desktop" class="hidden">
+    <div class="card"><b>Open this on your phone:</b> scan a code with the phone camera. The motion sensors only exist on the phone.</div>
+    <div class="pair">
+      <div class="card" style="text-align:center">
+        <div class="lbl">1 · Trainer</div>
+        <div class="small">records each move 3 times; this sets "correct"</div>
+        <div class="qr" id="qrTrainer"></div><div class="url" id="urlTrainer"></div>
+      </div>
+      <div class="card" style="text-align:center">
+        <div class="lbl">2 · Lab</div>
+        <div class="small">anyone tries a move and gets a score</div>
+        <div class="qr" id="qrLab"></div><div class="url" id="urlLab"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="phone">
+    <a class="big" href="trainer.html"><button>1 · Trainer: set the references</button></a>
+    <div class="small" style="margin:6px 2px 14px">Someone who knows the moves does each one 3 times. Do this first.</div>
+    <a class="big" href="lab.html"><button class="primary">2 · Lab: try a move, get a score</button></a>
+    <div class="small" style="margin:6px 2px 14px">Pick a move, 3-2-1, do it for 10 s, see the score and its breakdown.</div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Start here</div>
+    <ol>
+      <li><b>Open it on a phone.</b> On a laptop, scan the QR code with the phone camera.</li>
+      <li><b>Trainer</b> page: tap Enable sensors, record each move 3 times, tap Export reference pack.</li>
+      <li><b>Lab</b> page: tap Enable sensors, pick a move, tap Record, do the move when it beeps "go".</li>
+      <li>No trainer references yet? The lab still works: it scores range and rhythm against default values and says so.</li>
+    </ol>
+  </div>
+
+<script src="vendor/qrcode.js"></script>
+<script>
+  // Laptop (no touch / wide screen): show QR codes to open the pages on a phone. Phone: show big buttons.
+  const isPhone = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 820;
+  const show = (id, path) => {
+    const u = new URL(path, location.href).href;
+    document.getElementById("url" + id).textContent = u;
+    try { const q = qrcode(0, "M"); q.addData(u); q.make(); document.getElementById("qr" + id).innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
+    catch { document.getElementById("qr" + id).textContent = "(QR didn't load: open the address on the phone)"; }
+  };
+  if (!isPhone || location.search.includes("qr")) {
+    document.getElementById("desktop").classList.remove("hidden");
+    show("Trainer", "trainer.html"); show("Lab", "lab.html");
+  }
+</script>
+</body>
+</html>

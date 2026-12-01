@@ -142,5 +142,13 @@
   const pack = (list, extra = {}) => ({ app: "stretch-sense", version: 1, exported: new Date().toISOString(), ...extra, config: CFG, recordings: list });
   const fmt = (x, d = 0) => (x == null || !isFinite(x) ? "–" : x.toFixed(d));
 
+  // On a laptop, show a QR code of this page so it can be opened on the phone
+  (function laptopQR() {
+    const isPhone = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 820;
+    const box = document.getElementById("qrHere");
+    if (isPhone || !box || !root.qrcode) return;
+    try { const q = root.qrcode(0, "M"); q.addData(location.href.split("#")[0]); q.make(); document.getElementById("qrSvg").innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); box.classList.remove("hidden"); } catch {}
+  })();
+
   root.StretchUI = { $, SIM, FAST, store, loadRepoRefs, enableSensors, sensorStatus, beep, bindOverlay, record, plot, download, stamp, pack, fmt };
 })(typeof self !== "undefined" ? self : this);

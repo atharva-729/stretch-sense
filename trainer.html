@@ -32,6 +32,10 @@
   <div id="intro" class="card">
     <button id="enable" class="primary">Enable sensors</button>
     <div id="introWarn" class="small bad" style="margin-top:8px"></div>
+    <div id="qrHere" class="hidden" style="text-align:center; margin-top:12px">
+      <div class="small">On a laptop? Motion sensors are on the phone. Scan this with the phone camera:</div>
+      <div id="qrSvg" style="background:#fff; border-radius:12px; padding:8px; width:200px; margin:10px auto"></div>
+    </div>
   </div>
 
   <div id="main" class="hidden">
@@ -70,6 +74,7 @@
 
 <script src="stretch-core.js"></script>
 <script src="tests/synth.js"></script>
+<script src="vendor/qrcode.js"></script>
 <script src="ui.js"></script>
 <script>
 (() => {

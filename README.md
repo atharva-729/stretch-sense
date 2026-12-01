@@ -1,5 +1,18 @@
 # Stretch Sense: detecting and scoring stretches from phone motion only
 
+## ▶ Start here: scan with your phone
+
+<img src="qr.svg" width="180" alt="QR code for the Stretch Sense site">
+
+**https://atharva-729.github.io/stretch-sense/**
+
+On the phone you get two buttons:
+- **Trainer**: record each move 3 times. This sets what counts as correct.
+- **Lab**: try a move and get a score.
+
+On a laptop, the same address shows QR codes for both pages.
+
+
 ## How to use the lab
 
 There are two pages:
