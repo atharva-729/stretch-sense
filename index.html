@@ -7,7 +7,8 @@
 <link rel="stylesheet" href="phone.css">
 <style>
   body { max-width:760px; margin:0 auto; }
-  .tabs { position:sticky; top:0; z-index:3; background:var(--bg); padding:8px 0; display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }
+  body.wide { max-width:1240px; padding:20px 28px 40px; user-select:auto; -webkit-user-select:auto; }
+  .tabs { position:sticky; top:0; z-index:3; background:var(--bg); padding:8px 0; display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:6px; }
   .tabs button { padding:10px 4px; font-size:13px; color:var(--dim); }
   .tabs button.on { color:#14151a; background:var(--accent); border-color:var(--accent); }
   .steps td { padding:5px 0; } .steps td:last-child { text-align:right; font-weight:700; }
@@ -17,130 +18,232 @@
   .checks td { padding:4px 0; } .checks td:first-child { width:28px; font-size:16px; } .checks td:last-child { text-align:left; }
   .verdict { font-size:20px; font-weight:800; margin:4px 0 8px; }
   .intro { color:var(--dim); font-size:13px; margin:2px 2px 8px; }
+  canvas.fig { width:180px; height:180px; display:block; margin:0 auto; }
+  #ovFig { width:200px; height:200px; display:block; margin:6px auto; }
+  #ovFig:not(.hidden) ~ .count { font-size:72px; margin:6px 0; }
+  .roomline { font-size:12px; padding:6px 10px; border-radius:10px; background:var(--panel); border:1px solid var(--line); margin:6px 0; }
+  .roomline.ok { color:var(--ok); } .roomline.warn { color:var(--warn); }
+  .cfg { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; } .cfg label { font-size:12px; color:var(--dim); }
+  .cfgMoves label { display:inline-flex; gap:6px; align-items:center; margin:4px 10px 4px 0; font-size:13px; }
+  /* laptop */
+  .lhead { display:flex; justify-content:space-between; align-items:baseline; gap:20px; }
+  .lhead h1 { font-size:30px; }
+  .code { font-size:44px; font-weight:800; letter-spacing:6px; color:var(--accent); }
+  .ltabs { display:flex; gap:10px; margin:14px 0; } .ltabs button { width:auto; padding:12px 28px; font-size:15px; color:var(--dim); }
+  .ltabs button.on { color:#14151a; background:var(--accent); border-color:var(--accent); }
+  .lgrid { display:grid; grid-template-columns:360px 1fr; gap:18px; align-items:start; }
+  .bigqr { background:#fff; border-radius:16px; padding:14px; width:300px; margin:12px auto; } .bigqr svg { display:block; width:100%; height:auto; }
+  .url { font-size:12px; color:var(--dim); word-break:break-all; text-align:center; user-select:text; }
+  .figs { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; }
+  .figs .card { text-align:center; margin:0; } .figs canvas { width:100%; height:200px; display:block; }
+  .figs b { display:block; margin-top:4px; } .figs .small { min-height:32px; }
+  table.board { font-size:15px; } table.board th { color:var(--dim); font-weight:500; text-align:left; padding:6px 4px; font-size:12px; }
+  table.board td { padding:7px 4px; text-align:left; border-top:1px solid var(--line); } table.board td.n { text-align:right; font-variant-numeric:tabular-nums; }
+  table.board tr.top td { color:var(--warn); font-weight:700; }
 </style>
 </head>
 <body>
-  <h1>Stretch Sense</h1>
-  <div class="sub">Scores a stretch from the phone's motion sensors only. No camera. Everything stays on this phone.</div>
+  <!-- =============================== PHONE =============================== -->
+  <div id="phoneView">
+    <h1>Stretch Sense</h1>
+    <div class="sub">Scores a stretch from the phone's motion sensors only. No camera, no microphone.</div>
+    <div id="roomLine" class="roomline hidden"></div>
 
-  <div id="intro" class="card">
-    <button id="enable" class="primary">Enable sensors</button>
-    <div class="small" style="margin-top:8px">Allow motion access when asked. On iPhone this needs a tap.</div>
-    <div id="introWarn" class="small bad" style="margin-top:8px"></div>
-    <div id="qrHere" class="hidden" style="text-align:center; margin-top:12px">
-      <div class="small">On a laptop? The motion sensors are on the phone. Scan this with the phone camera:</div>
-      <div id="qrSvg" style="background:#fff; border-radius:12px; padding:8px; width:200px; margin:10px auto"></div>
-    </div>
-  </div>
-
-  <div id="main" class="hidden">
-    <div class="small" id="sensorInfo">–</div>
-    <div class="tabs" id="tabs">
-      <button data-tab="routine">Routine</button><button data-tab="try">Try a move</button><button data-tab="trainer">Trainer</button><button data-tab="data">Data</button>
+    <div id="intro" class="card">
+      <button id="enable" class="primary">Enable sensors</button>
+      <div class="small" style="margin-top:8px">Allow motion access when asked. On iPhone this needs a tap.</div>
+      <div id="introWarn" class="small bad" style="margin-top:8px"></div>
     </div>
 
-    <!-- ================= ROUTINE ================= -->
-    <section id="tab-routine">
-      <div class="intro" id="rPlan"></div>
-      <div class="card">
-        <table class="steps" id="rList"></table>
-        <button id="rStart" class="primary" style="margin-top:10px">Start routine</button>
-        <div class="small" id="rRefInfo" style="margin-top:8px"></div>
+    <div id="main" class="hidden">
+      <div class="small" id="sensorInfo">–</div>
+      <div class="tabs" id="tabs">
+        <button data-tab="routine">Routine</button><button data-tab="try">Try a move</button><button data-tab="trainer">Trainer</button><button data-tab="data">Data</button>
       </div>
-      <div id="rSummary" class="card hidden">
-        <div class="lbl">Routine score</div>
-        <div class="total" id="rTotal">–</div>
-        <div class="small" id="rTotalSub"></div>
-        <table class="matrix" id="rTable" style="margin-top:10px"></table>
-        <div class="row"><button id="rCopy">Copy as Markdown</button></div>
-        <textarea id="rMd" class="hidden" readonly></textarea>
-      </div>
-    </section>
 
-    <!-- ================= TRY A MOVE ================= -->
-    <section id="tab-try" class="hidden">
-      <div class="intro">Pick one move, do it for 10 s, and see the score with its breakdown and plots. Use the fakes (shake, still, half range, too fast) to check the scorer.</div>
-      <div class="card">
-        <div class="lbl">Move</div>
-        <select id="move"></select>
-        <div class="small" id="moveInfo" style="margin-top:6px"></div>
-        <div class="lbl" style="margin-top:10px">How</div>
-        <div class="seg" id="variant"></div>
-        <button id="record" class="primary" style="margin-top:10px">Record (3-2-1, then <span id="durTxt">10</span> s)</button>
-      </div>
-      <div id="result" class="card hidden">
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px">
-          <div>
-            <div class="lbl" id="resTitle"></div>
-            <div class="score" id="resScore">–</div>
-            <div class="small" id="resSub"></div>
-          </div>
-          <div style="width:46%"><div class="lbl">Score as</div><select id="scoreAs"></select></div>
+      <!-- ================= ROUTINE ================= -->
+      <section id="tab-routine">
+        <div id="nameCard" class="card hidden">
+          <div class="lbl">Your name for the leaderboard</div>
+          <input type="text" id="pName" maxlength="24" placeholder="e.g. Priya">
         </div>
-        <table class="parts" id="parts"></table>
-        <div class="small" id="looks" style="margin-top:6px"></div>
-        <div class="small bad" id="notes" style="margin-top:4px"></div>
-        <div class="lbl" style="margin-top:12px">Main signal, detected reps marked</div>
-        <div class="small" id="mainInfo"></div>
-        <canvas class="plot" id="pMain"></canvas>
-        <div class="lbl" style="margin-top:12px">Gravity x / y / z (m/s², low-passed)</div>
-        <canvas class="plot" id="pGrav"></canvas>
-        <div class="lbl" style="margin-top:12px">Rotation rate x / y / z (°/s)</div>
-        <canvas class="plot" id="pGyro"></canvas>
-        <div class="row"><button id="toggleRef">Use as reference</button><button id="delRec">Delete</button></div>
+        <div id="rWalk" class="card hidden">
+          <div class="lbl" id="wStep"></div>
+          <canvas class="fig" id="wFig"></canvas>
+          <div style="text-align:center"><b id="wName" style="font-size:18px"></b></div>
+          <div class="small" style="text-align:center; margin-top:4px" id="wHow"></div>
+          <div class="row"><button id="wBack">Back</button><button id="wNext" class="primary">Next</button></div>
+          <button id="wSkip" style="padding:8px">Skip, I know the moves</button>
+        </div>
+        <div class="intro" id="rPlan"></div>
+        <div class="card">
+          <table class="steps" id="rList"></table>
+          <button id="rStart" class="primary" style="margin-top:10px">Start routine</button>
+          <button id="rHow" style="margin-top:8px; padding:9px">How to do the moves</button>
+          <div class="small" id="rRefInfo" style="margin-top:8px"></div>
+        </div>
+        <div id="rSummary" class="card hidden">
+          <div class="lbl">Routine score (how well, against the trainer's takes)</div>
+          <div class="total" id="rTotal">–</div>
+          <div class="small" id="rTotalSub"></div>
+          <table class="matrix" id="rTable" style="margin-top:10px"></table>
+          <div class="row"><button id="rCopy">Copy as Markdown</button></div>
+          <textarea id="rMd" class="hidden" readonly></textarea>
+        </div>
+      </section>
+
+      <!-- ================= TRY A MOVE ================= -->
+      <section id="tab-try" class="hidden">
+        <div class="intro">Pick one move, do it for 10 s, and see the score with its breakdown and plots. Use the fakes (shake, still, half range, too fast) to check the scorer.</div>
+        <div class="card">
+          <div class="lbl">Move</div>
+          <select id="move"></select>
+          <canvas class="fig" id="tryFig" style="margin-top:8px"></canvas>
+          <div class="small" id="moveInfo" style="margin-top:6px"></div>
+          <div class="lbl" style="margin-top:10px">How</div>
+          <div class="seg" id="variant"></div>
+          <button id="record" class="primary" style="margin-top:10px">Record (3-2-1, then <span id="durTxt">10</span> s)</button>
+        </div>
+        <div id="result" class="card hidden">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px">
+            <div>
+              <div class="lbl" id="resTitle"></div>
+              <div class="score" id="resScore">–</div>
+              <div class="small" id="resSub"></div>
+            </div>
+            <div style="width:46%"><div class="lbl">Score as</div><select id="scoreAs"></select></div>
+          </div>
+          <table class="parts" id="parts"></table>
+          <div class="small" id="looks" style="margin-top:6px"></div>
+          <div class="small bad" id="notes" style="margin-top:4px"></div>
+          <div class="lbl" style="margin-top:12px">Main signal, detected reps marked</div>
+          <div class="small" id="mainInfo"></div>
+          <canvas class="plot" id="pMain"></canvas>
+          <div class="lbl" style="margin-top:12px">Gravity x / y / z (m/s², low-passed)</div>
+          <canvas class="plot" id="pGrav"></canvas>
+          <div class="lbl" style="margin-top:12px">Rotation rate x / y / z (°/s)</div>
+          <canvas class="plot" id="pGyro"></canvas>
+          <div class="row"><button id="toggleRef">Use as reference</button><button id="delRec">Delete</button></div>
+        </div>
+      </section>
+
+      <!-- ================= TRAINER ================= -->
+      <section id="tab-trainer" class="hidden">
+        <div class="intro">For the trainer. Do each move the way you want people to do it, <b>3 times</b>. The takes don't need to be perfect, just <b>the same each time</b> (grip, range, pace). Each take is checked against your other takes.</div>
+        <div id="tRoomCard" class="card hidden">
+          <div class="lbl">Routine for this room</div>
+          <div id="tCfg"></div>
+          <div class="small" id="tRoomInfo" style="margin-top:8px"></div>
+          <button id="tSendAll" style="margin-top:8px; padding:9px">Send all my takes to the room again</button>
+        </div>
+        <div id="tMoves"></div>
+        <div id="tTake" class="card hidden">
+          <div class="lbl" id="tTitle"></div>
+          <div class="verdict" id="tVerdict"></div>
+          <table class="checks" id="tChecks"></table>
+          <div class="lbl" style="margin-top:10px">Main signal, reps marked</div>
+          <canvas class="plot" id="tPlot"></canvas>
+          <div class="row"><button id="tKeep" class="primary">Keep</button><button id="tRedo">Redo</button><button id="tDiscard">Discard</button></div>
+        </div>
+        <div class="card">
+          <div class="lbl">Keep the takes for good (optional)</div>
+          <input type="text" id="tWho" placeholder="your name or label, e.g. trainer-1" style="margin-top:6px">
+          <div class="row"><button id="tExport">1 · Export reference pack</button></div>
+          <div class="row"><button id="tUpload">2 · Upload it to the site</button></div>
+          <div class="small" id="tInfo"></div>
+          <div class="small" style="margin-top:6px">In a room, kept takes go to the room straight away. Export + Upload also ships them with the site for everyone (GitHub's upload page for <code>references/</code>: pick the file, tap <b>Commit changes</b>).</div>
+        </div>
+      </section>
+
+      <!-- ================= DATA ================= -->
+      <section id="tab-data" class="hidden">
+        <div class="card">
+          <div class="lbl">References per move</div>
+          <table id="refTable"></table>
+          <div class="small" id="refSrc" style="margin-top:6px"></div>
+        </div>
+        <div class="card">
+          <div class="lbl">Test matrix (mean score, n): attempts and fakes, scored against the move's references</div>
+          <div style="overflow-x:auto"><table class="matrix" id="matrix"></table></div>
+          <div class="row"><button id="buildMatrix">Rebuild matrix</button><button id="copyMatrix">Copy as Markdown</button></div>
+          <textarea id="mdOut" class="hidden" readonly></textarea>
+        </div>
+        <div class="card">
+          <div class="lbl">Saved recordings (<span id="nRecs">0</span>): tap one to see it in Try a move</div>
+          <div class="recs" id="recs"></div>
+          <div class="row"><button id="export">Export all as JSON</button><button id="importBtn">Import JSON</button></div>
+          <div class="row"><button id="exportRefs">Export references only</button><button id="clearAll">Delete all</button></div>
+          <input type="file" id="importFile" accept="application/json,.json" class="hidden">
+        </div>
+        <div class="small" id="ua"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- =============================== LAPTOP =============================== -->
+  <div id="laptopView" class="hidden">
+    <div class="lhead">
+      <div><h1>Stretch Sense</h1><div class="sub">A short stretch break scored by each person's phone. No camera, no microphone: just the motion sensors.</div></div>
+      <div style="text-align:right"><div class="lbl">Room</div><div class="code" id="lRoom">–</div><div class="small" id="lStatus">connecting…</div></div>
+    </div>
+    <div class="ltabs" id="ltabs"><button data-l="room" class="on">Room</button><button data-l="trainer">Trainer</button></div>
+
+    <section id="l-room">
+      <div class="lgrid">
+        <div class="card" style="text-align:center">
+          <div style="font-size:22px; font-weight:800">Scan to join the routine</div>
+          <div class="small">Phone camera → open the link → Enable sensors → Start routine</div>
+          <div class="bigqr" id="lQr"></div>
+          <div class="url" id="lUrl"></div>
+          <div class="small" style="margin-top:10px" id="lPlan"></div>
+          <div class="small" style="margin-top:4px">Hold the phone in your right hand, screen facing you. A voice tells you each move.</div>
+        </div>
+        <div>
+          <div class="lbl" style="margin-bottom:8px">The moves (mirror view: copy what you see; the blue arm holds the phone)</div>
+          <div class="figs" id="lFigs"></div>
+        </div>
       </div>
     </section>
 
-    <!-- ================= TRAINER ================= -->
-    <section id="tab-trainer" class="hidden">
-      <div class="intro">For the trainer. Do each move the way you want people to do it, <b>3 times</b>. The takes don't need to be perfect, just <b>the same each time</b> (grip, range, pace). Each take is checked against your other takes. When you're done: Export, then Upload. Every phone uses your takes from then on.</div>
-      <div id="tMoves"></div>
-      <div id="tTake" class="card hidden">
-        <div class="lbl" id="tTitle"></div>
-        <div class="verdict" id="tVerdict"></div>
-        <table class="checks" id="tChecks"></table>
-        <div class="lbl" style="margin-top:10px">Main signal, reps marked</div>
-        <canvas class="plot" id="tPlot"></canvas>
-        <div class="row"><button id="tKeep" class="primary">Keep</button><button id="tRedo">Redo</button><button id="tDiscard">Discard</button></div>
+    <section id="l-trainer" class="hidden">
+      <div class="lgrid">
+        <div>
+          <div class="card" style="text-align:center">
+            <div style="font-size:18px; font-weight:800">Trainer: scan to set the references</div>
+            <div class="small">Opens the Trainer tab on the phone. Kept takes go to this room straight away.</div>
+            <div class="bigqr" id="lTQr" style="width:220px"></div>
+            <div class="url" id="lTUrl"></div>
+          </div>
+          <div class="card">
+            <div class="lbl">Routine for this room</div>
+            <div id="lCfg"></div>
+          </div>
+          <div class="card">
+            <div class="lbl">Trainer's takes in this room</div>
+            <div class="small" id="lRefs">none yet: phones use the takes shipped with the site</div>
+          </div>
+          <button id="lNewRoom" style="padding:10px">New room (empties the leaderboard)</button>
+        </div>
+        <div>
+          <div class="card">
+            <div class="lbl">Leaderboard</div>
+            <table class="board" id="lBoard"></table>
+            <div class="small" style="margin-top:8px"><b>Points</b> = seconds moved × how well (the phone's score ÷ 100), added up over every move a person has done. Doing more and doing it well both count. The phone's own score is only "how well".</div>
+          </div>
+          <div class="card">
+            <div class="lbl">Right now</div>
+            <table class="board" id="lLive"></table>
+          </div>
+        </div>
       </div>
-      <div class="card">
-        <div class="lbl">Your name or label (optional, goes into the file)</div>
-        <input type="text" id="tWho" placeholder="e.g. trainer-1">
-        <div class="row"><button id="tExport" class="primary">1 · Export reference pack</button></div>
-        <div class="row"><button id="tUpload">2 · Upload it to the site</button></div>
-        <div class="small" id="tInfo"></div>
-        <div class="small" style="margin-top:6px">Step 2 opens GitHub's upload page for the site's <code>references/</code> folder. Pick the exported file and tap <b>Commit changes</b>. No GitHub access? Send the file to whoever runs the site, or load it on any phone with <b>Import JSON</b> in the Data tab.</div>
-      </div>
-    </section>
-
-    <!-- ================= DATA ================= -->
-    <section id="tab-data" class="hidden">
-      <div class="card">
-        <div class="lbl">References per move</div>
-        <table id="refTable"></table>
-        <div class="small" id="refSrc" style="margin-top:6px"></div>
-      </div>
-      <div class="card">
-        <div class="lbl">Test matrix (mean score, n): attempts and fakes, scored against the move's references</div>
-        <div style="overflow-x:auto"><table class="matrix" id="matrix"></table></div>
-        <div class="row"><button id="buildMatrix">Rebuild matrix</button><button id="copyMatrix">Copy as Markdown</button></div>
-        <textarea id="mdOut" class="hidden" readonly></textarea>
-      </div>
-      <div class="card">
-        <div class="lbl">Saved recordings (<span id="nRecs">0</span>): tap one to see it in Try a move</div>
-        <div class="recs" id="recs"></div>
-        <div class="row"><button id="export">Export all as JSON</button><button id="importBtn">Import JSON</button></div>
-        <div class="row"><button id="exportRefs">Export references only</button><button id="clearAll">Delete all</button></div>
-        <input type="file" id="importFile" accept="application/json,.json" class="hidden">
-      </div>
-      <div class="small" id="ua"></div>
     </section>
   </div>
 
-  <div class="small" style="text-align:center; margin-top:14px">v8 · one page</div>
+  <div class="small" style="text-align:center; margin-top:14px">v9 · rooms, leaderboard, stick figures</div>
 
   <div id="overlay" class="overlay hidden">
     <div class="small" id="ovTop" style="text-align:center"></div>
+    <canvas id="ovFig" class="hidden"></canvas>
     <div class="prompt" id="ovPrompt"></div>
     <div class="hint" id="ovHint"></div>
     <div class="count" id="ovCount"></div>
@@ -151,7 +254,11 @@
 <script src="stretch-core.js"></script>
 <script src="tests/synth.js"></script>
 <script src="vendor/qrcode.js"></script>
+<script src="relay.js"></script>
+<script src="room.js"></script>
+<script src="figures.js"></script>
 <script src="ui.js"></script>
 <script src="app.js"></script>
+<script src="laptop.js"></script>
 </body>
 </html>

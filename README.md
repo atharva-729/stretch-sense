@@ -1,29 +1,37 @@
 # Stretch Sense: detecting and scoring stretches from phone motion only
 
-## ▶ Start here: one address, scan with your phone
+## ▶ Start here: open it on the laptop
 
-<img src="qr.svg" width="180" alt="QR code for the Stretch Sense site">
+<img src="qr.svg" width="160" alt="QR code for the Stretch Sense site">
 
 **https://atharva-729.github.io/stretch-sense/**
 
-It's one page. Tap **Enable sensors**, then pick a tab:
+The same address looks different on a laptop and on a phone. The laptop has no motion sensors, so it's the room screen.
 
+**Laptop**
 | Tab | What it's for |
 |---|---|
-| **Routine** (opens first) | The demo. Every move for 20 s, back to back, 2 sets (about 6 minutes). A voice says what's next, and each move is scored as you go. |
-| **Try a move** | One move for 10 s, then the score with its breakdown and plots. Includes the fakes (shake, still, half range, too fast). |
-| **Trainer** | The trainer records each move 3 times. Export, then Upload, and every phone scores against those takes. |
-| **Data** | The references, the test matrix, every saved recording, and export/import. |
+| **Room** | Put this on the big screen. It shows the QR people scan to join the routine, and stick-figure animations of every move. |
+| **Trainer** | A separate QR for the trainer's phone, the routine settings (seconds per move, sets, which moves), who's doing what right now, and the **leaderboard**. |
 
-The version label at the bottom of the page (currently **v8 · one page**) shows which version you have. If it's older, reload. Old links (`lab.html`, `trainer.html`, `routine.html`) open the matching tab.
+**Phone**
+- **Scanned the Room QR:** type your name, see the moves once (first-time walkthrough, with a skip), then Start routine. A voice says each move, and the stick figure shows it during the get-ready. Your score on the phone is **how well you did against the trainer's takes**.
+- **Scanned the Trainer QR:** record each move 3 times. Kept takes go to the room straight away, and the routine settings can be changed here too.
+- **Opened the address directly:** every tab (Routine, Try a move, Trainer, Data), on its own without a room. This is for testing the scorer.
+
+**Leaderboard points** = seconds moved × how well (the phone's score ÷ 100), added up over every move a person has done in that room. Doing more and doing it well both count. **New room** on the laptop starts an empty leaderboard.
+
+Rooms use a free public message relay (HiveMQ, the same approach as desk-band). There's no server of our own. What goes through it: names, scores and the trainer's reference summaries, never raw motion. Use first names or nicknames.
+
+The version label at the bottom of the page (currently **v9**) shows which version you have. Old links (`lab.html`, `trainer.html`, `routine.html`) open the matching phone tab.
 
 ## How to use it
 
-Everything is on one page: **https://atharva-729.github.io/stretch-sense/**. Tap **Enable sensors** once, then use the tabs.
+On a phone: tap **Enable sensors** once, then use the tabs. (A phone that joined a room sees only Routine and Try a move. The trainer's phone sees Trainer, Routine and Data.)
 
 ### Routine tab (the demo)
 
-Tap **Start routine**. Every move runs for 20 s with 6 s in between to change grip, then the whole round runs again. A voice and beeps say what's next. At the end you get one routine score and a table of each move's score per set. Change the 20 s, 2 sets or 6 s in `ROUTINE` at the top of `app.js`.
+Tap **Start routine**. By default every move runs for 20 s with 6 s in between to change grip, then the whole round runs again. A voice and beeps say what's next, and the stick figure shows the move during the get-ready. At the end you get one routine score and a table of each move's score per set. In a room, the trainer sets the seconds, sets and moves (Trainer tab on the laptop or on the trainer's phone).
 
 ### Trainer tab (setting the references)
 
@@ -85,7 +93,10 @@ All weights and thresholds are in `CONFIG` at the top of [`stretch-core.js`](str
 
 | File | What |
 |---|---|
-| `index.html` + `app.js` | The whole app on one page: Routine, Try a move, Trainer and Data tabs |
+| `index.html` + `app.js` | The whole app on one page. Phone: Routine, Try a move, Trainer and Data tabs |
+| `laptop.js` | The laptop screen: Room tab (join QR, stick figures) and Trainer tab (trainer QR, settings, live progress, leaderboard) |
+| `figures.js` | Stick-figure animations of every move, drawn in code |
+| `room.js`, `relay.js` | Rooms over a public MQTT relay (relay copied from desk-band, plus retained messages) |
 | `lab.html`, `trainer.html`, `routine.html` | Redirects to the matching tab (old links and QR codes keep working) |
 | `ui.js` | Shared helpers: sensors, countdown recorder, beeps, plots, storage, export |
 | `stretch-core.js` | Preprocessing, reps, DTW and scoring. Pure functions with one `CONFIG` block |

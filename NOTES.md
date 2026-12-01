@@ -40,3 +40,10 @@ The person building the lab isn't a fitness expert, so the references are record
   - The tilt angle is unwrapped, so big side bends don't jump at ±180°. Tilt that keeps turning one way is treated as circles.
 - Pattern score is now relative: "as close as the trainer's own takes are to each other" scores 100. While a move has fewer than 2 takes, a fixed bar (`PATTERN_BAR`) stands in.
 - Rep peaks are counted on the side of the main signal with the bigger swings, not on whichever side the recording started. `overhead_reach` is the exception (`startsLow`). This fixed side bend take 1, which is lopsided.
+
+## Rooms and the leaderboard (v9)
+
+- `relay.js` is copied from desk-band (`docs/play/relay.js`): a tiny MQTT client over WebSocket to a free public broker. Retained messages were added, so a laptop opened later still gets everyone's totals, the routine settings and the trainer's takes. HiveMQ was reachable from this laptop; Mosquitto wasn't.
+- The phone sends only small JSON: live progress, totals (name, seconds, average score, points, routines) and the trainer's reference *summary* for a move (the cycles and numbers the scorer needs, about 20 KB). Raw motion never leaves the phone.
+- The leaderboard is calculated on each phone, from that phone's routines in that room, and sent retained. The laptop caches it in localStorage under the room code.
+- Tested end to end over the real HiveMQ broker with a laptop page, a trainer phone and two player phones (SIM motion). Settings and takes reached the players, and the board ranked 2 routines above 1 at equal quality.
