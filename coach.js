@@ -19,7 +19,10 @@
     TARGET_PEAK: 150,      // how high a full reach goes (°); replaced by the trainer's reference when there is one
     TARGET_UP_S: 2.5,      // how long the way up should take (s)
     TARGET_DOWN_S: 2.5,    // how long the way down should take (s)
-    LOW_PEAK: 0.78,        // peak below this fraction of the target -> "reach higher"
+    LOW_PEAK: 0.8,         // peak below this fraction of the target -> "not vertical enough"
+    HORIZONTAL_DEG: 80,    // peak below this -> the arm didn't even reach shoulder height ("not horizontal")
+    IDLE_DEG_S: 8,         // slower than this counts as not moving
+    IDLE_S: 6,             // not moving for this long during the round -> "I can't feel any movement"
     FAST: 0.55,            // up/down faster than this fraction of the target time -> "slower"
     SLOW: 2.2,             // up slower than this multiple of the target time -> "a bit quicker"
     LIVE_FAST_DPS: 140,    // live: moving faster than this (°/s) -> "slower" straight away
@@ -41,7 +44,7 @@
     if (opts.targets) { const t = opts.targets; if (t.peak) this.C.TARGET_PEAK = t.peak; if (t.up) this.C.TARGET_UP_S = t.up; if (t.down) this.C.TARGET_DOWN_S = t.down; }
     this.g = null; this.u0 = null; this.plane = null; this.t = 0;
     this.phase = "rest"; this.angle = 0; this.speed = 0; this.drift = 0;
-    this.rep = null; this.reps = []; this.lastCueAt = -1e9; this.goodStreak = 0; this.calib = [];
+    this.rep = null; this.reps = []; this.lastCueAt = -1e9; this.goodStreak = 0; this.calib = []; this.lastMoveAt = 0;
   }
   // During the countdown: collect gravity while the arm rests by the side
   Coach.prototype.calibrate = function (g) { this.calib.push(g.slice()); if (this.calib.length > 120) this.calib.shift(); };
@@ -70,6 +73,7 @@
     const a = angle(u, this.u0);
     this.speed += (1 - Math.exp(-dt / 0.2)) * ((a - this.angle) / dt - this.speed);
     this.angle = a;
+    if (Math.abs(this.speed) > C.IDLE_DEG_S || !this.lastMoveAt) this.lastMoveAt = tMs;
     this.drift = this.plane ? Math.asin(Math.max(-1, Math.min(1, dot(u, this.plane)))) * DEG : 0;
 
     if (this.phase === "rest") {
@@ -91,23 +95,32 @@
     if (this.o.onState) this.o.onState(this);
   };
 
+  // seconds since the phone last moved (a phone left on the desk never moves)
+  Coach.prototype.idleSeconds = function () { return this.lastMoveAt ? (this.t - this.lastMoveAt) / 1000 : 0; };
+
   Coach.prototype.endRep = function (tMs) {
     const C = this.C, r = this.rep; this.phase = "rest"; this.rep = null;
     r.downS = (tMs - r.peakAt) / 1000; if (r.upS == null) r.upS = (r.peakAt - r.start) / 1000;
     // learn the side plane from the first decent rep: the plane through the resting and the top positions
     if (!this.plane && r.peak > 60) { const n = cross(this.u0, r.peakU); if (norm(n) > 0.2) this.plane = unit(n); }
+    // what happened in this rep (used for the cue and for the plain-language summary)
+    r.horizontal = r.peak >= C.HORIZONTAL_DEG;
+    r.full = r.peak >= C.LOW_PEAK * C.TARGET_PEAK;
+    r.fastUp = r.upS < C.FAST * C.TARGET_UP_S; r.fastDown = r.downS < C.FAST * C.TARGET_DOWN_S;
+    r.slow = r.upS > C.SLOW * C.TARGET_UP_S;
+    r.drifted = Math.abs(r.maxDrift) > C.DRIFT_DEG;
     let cue, kind = "fix";
-    if (r.peak < C.LOW_PEAK * C.TARGET_PEAK) cue = "Reach higher, all the way up";
-    else if (r.upS < C.FAST * C.TARGET_UP_S) cue = "Slower on the way up";
-    else if (r.downS < C.FAST * C.TARGET_DOWN_S) cue = "Lower it more slowly";
-    else if (r.upS > C.SLOW * C.TARGET_UP_S) cue = "You can go a little quicker";
-    else if (Math.abs(r.maxDrift) > C.DRIFT_DEG) cue = "Keep your arm out to the side, not forward or back";
-    else { kind = "good"; this.goodStreak++; cue = this.goodStreak % 2 === 1 ? PRAISE[(this.goodStreak >> 1) % PRAISE.length] : null; }
+    if (!r.horizontal) cue = "Not even horizontal. Lift your arm at least to shoulder height";
+    else if (!r.full) cue = "Not vertical enough. Reach straight up";
+    else if (r.fastUp) cue = "Too fast. Slower on the way up";
+    else if (r.fastDown) cue = "Too fast coming down. Lower it slowly";
+    else if (r.slow) cue = "A bit slow. You can go a little quicker";
+    else if (r.drifted) cue = "Keep your arm out to the side, not forward or back";
+    else { kind = "good"; this.goodStreak++; cue = PRAISE[(this.goodStreak - 1) % PRAISE.length]; }
     if (kind !== "good") this.goodStreak = 0;
-    r.cue = kind === "good" ? "good" : cue;
-    r.kind = kind; r.peak = Math.round(r.peak); r.maxDrift = Math.round(r.maxDrift);
+    r.cue = cue; r.kind = kind; r.peak = Math.round(r.peak); r.maxDrift = Math.round(r.maxDrift);
     this.reps.push(r);
-    if (cue) this.cue(cue, kind, kind !== "good"); // corrections always get through at the end of a rep
+    this.lastCueAt = this.t; // the page speaks "<count>. <cue>" for every rep
     if (this.o.onRep) this.o.onRep(r, this.reps.length);
   };
 

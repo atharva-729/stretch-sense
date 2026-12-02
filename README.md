@@ -7,7 +7,7 @@
 **https://atharva-729.github.io/stretch-sense/** is the **seated demo**: one exercise with a live voice coach.
 
 - **On a laptop** it shows a QR to scan and the guide video.
-- **On a phone:** Enable sensors → Start. You sit with your arm resting by your side (that's the start position), then do 45 s of seated overhead reaches. The phone talks to you as you go: *slower*, *lower it more slowly*, *reach higher*, *keep your arm out to the side*, *you can go a little quicker*, *good*. At the end you get a score and a table of each rep (how high, seconds up, seconds down, what the coach said).
+- **On a phone:** Enable sensors → Start. First about 10 s of spoken explanation, then "arm down by your side, hold still" (that's the start position), then **10 seated overhead reaches**. Every rep is counted out loud with one tip: *too fast*, *a bit slow*, *not vertical enough*, *not even horizontal*, *keep your arm out to the side*, or praise. On screen, a seated figure's arm follows your phone live, with a dashed target line. If the phone doesn't move (say it's left on the desk), the coach says so, and no movement means no reps and a score of 0. At the end you get a plain-language summary ("8 of 10 went all the way up, 2 were too fast on the way down"), a score against the trainer's movement, and a daily log with a streak.
 - 📱 **The phone stays in your right hand the whole time**, in every exercise. The pages say so everywhere.
 
 **https://atharva-729.github.io/stretch-sense/old-routine/** is the full routine from before: six moves, rooms, a trainer QR and the leaderboard. Old links (`lab.html`, `trainer.html`, `routine.html`) open it.
