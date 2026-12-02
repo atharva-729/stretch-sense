@@ -70,8 +70,21 @@
     p.draw = StickFigure.liveSeated(el.querySelector("canvas"));
     p.shown = 0;
   }
+  // instructions: open while nobody has joined; the button overrides that
+  let helpManual = null;
+  $("helpBtn").addEventListener("click", () => { helpManual = $("help").classList.contains("hidden"); });
+  let compactNow = false;
   function renderCards() {
     const now = performance.now();
+    const showHelp = helpManual !== null ? helpManual : players.size === 0;
+    $("help").classList.toggle("hidden", !showHelp);
+    $("helpBtn").textContent = showHelp ? "Hide instructions" : "Instructions";
+    // more than 4 people: compact cards; the live figures are set up again for their new size
+    const compact = players.size > 4;
+    if (compact !== compactNow) {
+      compactNow = compact; $("people").classList.toggle("compact", compact);
+      for (const p of players.values()) p.draw = StickFigure.liveSeated(p.el.querySelector("canvas"));
+    }
     for (const p of players.values()) {
       if (p.at && now - p.at > GONE_MS && round.state !== "go") { p.el.remove(); players.delete(p.id); continue; }
       const stale = !p.at || now - p.at > STALE_MS;

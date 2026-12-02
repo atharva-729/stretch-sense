@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Stretch together · fake players (testing)</title>
+<style>body { background:#0b0c10; color:#eef0f6; font:14px/1.5 system-ui, sans-serif; padding:16px; }</style></head>
+<body>
+<h3>Fake players (testing only)</h3>
+<p>Simulated phones for the group screen, through the real relay: <code>?r=ROOM&amp;b=0&amp;n=12</code>. Each sends what a real
+phone sends about 4 times a second: ready, then on Begin 10 reaches (arm angle going up and down), then a score.</p>
+<div id="out"></div>
+<script src="../relay.js"></script>
+<script>
+(async () => {
+  const R = window.Relay, q = new URLSearchParams(location.search);
+  const room = R.cleanRoom(q.get("r")), b = +q.get("b") || 0, n = +q.get("n") || 6, T = R.topics(room);
+  const NAMES = ["Asha", "Ben", "Chen", "Dina", "Eli", "Farah", "Gita", "Hugo", "Ines", "Jai", "Kim", "Leo", "Mira", "Noor", "Omar", "Pia", "Ravi", "Sara", "Tom", "Uma", "Vik", "Wen"];
+  const fakes = [];
+  for (let k = 0; k < n; k++) {
+    const id = "fake" + k + R.newId().slice(0, 4), f = { id, n: NAMES[k % NAMES.length], st: "ready", reps: 0, a: 0, rid: 0, t0: 0, sc: null, full: 0 };
+    f.c = await new R.Mqtt(R.BROKERS[b].url, { will: { topic: T.phone(id), payload: JSON.stringify({ t: "bye" }) } }).connect();
+    f.c.subscribe(T.stage);
+    f.c.onmessage = (topic, s) => { const m = JSON.parse(s); if (m.t === "hello" && m.ph === "go" && f.st === "ready") { f.st = "go"; f.rid = m.rid; f.t0 = performance.now(); f.period = 5200 + Math.random() * 1600; }
+      if (m.t === "hello" && m.ph === "idle" && f.st === "done") { f.st = "ready"; f.reps = 0; } };
+    fakes.push(f);
+  }
+  setInterval(() => {
+    const now = performance.now();
+    for (const f of fakes) {
+      let cue = "", k = "info";
+      if (f.st === "go") {
+        const e = (now - f.t0) / f.period; f.reps = Math.min(10, Math.floor(e)); f.a = 150 * (0.5 - 0.5 * Math.cos(2 * Math.PI * e));
+        cue = f.reps % 3 === 2 ? "Higher, all the way up" : "Good!"; k = f.reps % 3 === 2 ? "fix" : "good";
+        if (f.reps >= 10) { f.st = "done"; f.sc = 70 + Math.round(Math.random() * 28); f.full = 8 + Math.round(Math.random() * 2); f.a = 0; }
+      }
+      f.c.publish(T.phone(f.id), { t: "s", n: f.n, st: f.st, reps: f.reps, of: 10, a: Math.round(f.a), cue, k, sc: f.sc, full: f.full, rid: f.rid });
+    }
+    document.getElementById("out").textContent = fakes.map((f) => `${f.n}: ${f.st} ${f.reps}/10`).join(" · ");
+  }, 250);
+})();
+</script>
+</body>
+</html>

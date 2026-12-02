@@ -10,6 +10,8 @@
 - **On a phone:** Enable sensors → Start. First about 10 s of spoken explanation, then two holds so it learns your arm: "arm down by your side, hold still" and "arm straight up, hold it". Every rep is then measured between those two, so it works however the phone is held. Then **10 seated overhead reaches**. Every rep is counted out loud with one tip: *too fast*, *a bit slow*, *not all the way up*, *not even shoulder height*, or praise. At the top of each rep it says *and down, slowly*; if you stop short it says *higher*. The spoken intro has a **Skip intro** button. On screen, a seated figure's arm follows your phone live, with a dashed target line. If the phone doesn't move (say it's left on the desk), the coach says so, and no movement means no reps and a score of 0. At the end you get a plain-language summary ("8 of 10 went all the way up, 2 were too fast on the way down"), a score out of 100 (60 for height, 40 for a steady speed, with the speed targets taken from the trainer's reach), and a daily log with a streak.
 - 📱 **The phone stays in your right hand the whole time**, in every exercise. The pages say so everywhere.
 
+**https://atharva-729.github.io/stretch-sense/collab/** is the **group screen**: everyone scans one QR code and does the same 10 reaches together, each person live on the laptop. It's for up to 20 people; past 4, the cards get compact so everyone still fits on one laptop screen.
+
 **https://atharva-729.github.io/stretch-sense/old-routine/** is the full routine from before: six moves, rooms, a trainer QR and the leaderboard. Old links (`lab.html`, `trainer.html`, `routine.html`) open it.
 
 ### Seated exercises that work with the phone in the right hand

@@ -29,7 +29,13 @@
   .plain div { font-size:15px; margin:6px 0; } .plain .good { color:var(--ok); } .plain .bad { color:var(--warn); }
   table.reps td, table.reps th { padding:5px 4px; text-align:left; font-size:13px; } table.reps th { color:var(--dim); font-weight:500; }
   table.reps td.n { text-align:right; font-variant-numeric:tabular-nums; }
-  .lgrid { display:grid; grid-template-columns:360px 1fr; gap:22px; align-items:start; }
+  body.wide { max-width:1320px; padding-bottom:16px; }
+  .lgrid3 { display:grid; grid-template-columns:280px minmax(340px, 1fr) 330px; gap:18px; align-items:start; }
+  .lgrid3 .bigqr { width:220px; }
+  .runbox { margin:0; } .runT { font-size:20px; font-weight:800; margin-bottom:4px; }
+  .runbox ul { margin:0; padding-left:20px; font-size:16px; } .runbox li { margin:7px 0; line-height:1.35; } .runbox li b { color:var(--warn); }
+  a.grp { display:block; text-align:center; font-weight:800; font-size:15px; color:#0c1a14; background:linear-gradient(90deg, #3dd6a3, #5aa8ff);
+          border-radius:12px; padding:11px 8px; margin-top:8px; text-decoration:none; }
   .bigqr { background:#fff; border-radius:16px; padding:14px; width:300px; margin:12px auto; } .bigqr svg { display:block; width:100%; height:auto; }
   .url { font-size:12px; color:var(--dim); word-break:break-all; text-align:center; user-select:text; }
   /* phone: first screen */
@@ -173,17 +179,16 @@
   </div>
 
   <!-- =============================== LAPTOP =============================== -->
+  <!-- laptop: everything whoever runs it needs fits on one screen (checked at 1366 x 650) -->
   <div id="laptopView" class="hidden">
-    <h1 style="font-size:30px">Stretch Sense · seated stretch</h1>
-    <div class="sub">Your phone coaches you through one stretch at your desk: it feels how your arm moves and tells you, out loud, what to fix. No camera, no microphone.</div>
-    <div class="lgrid" style="margin-top:14px">
-      <div class="card" style="text-align:center">
-        <div style="font-size:22px; font-weight:800">Scan with your phone</div>
-        <div class="small">Phone camera → open the link → Enable sensors → Start</div>
+    <h1 style="font-size:28px; margin:0">Stretch Sense · seated stretch</h1>
+    <div class="sub" style="margin:2px 0 12px">Each person's phone coaches them, out loud, through 10 slow overhead reaches. No camera, no microphone.</div>
+    <div class="lgrid3">
+      <div class="card" style="text-align:center; margin:0">
+        <div style="font-size:20px; font-weight:800">Scan with your phone</div>
         <div class="bigqr" id="qr"></div>
         <div class="url" id="url"></div>
       </div>
-      <div>
         <div class="grip lap">
           <div class="gripHead">📱 RIGHT HAND · HOLD IT LIKE THIS</div>
           <div class="gripRow">
@@ -192,18 +197,20 @@
           </div>
           <div class="gripRule">The <mark>top of the phone</mark> points where your <mark>fingers</mark> point</div>
         </div>
-        <div class="card">
-          <div class="fig" id="lapGuide" style="height:320px"></div>
-          <ol class="steps">
-            <li><b>Sit tall</b>, feet flat. No need to stand up. Volume up.</li>
-            <li><b>Phone in your right hand like an extension of your arm</b>, wrist straight, so it tilts with your arm. No need to look at the screen.</li>
-            <li><b>Two quick holds</b> when the coach asks: <b>arm down</b> and still, then <b>arm straight up</b> and still.</li>
-            <li><b>10 slow reaches</b>, out to the side and up (about 3 s), back down (about 3 s) when the coach says <i>down</i>. It counts out loud and coaches you: <i>too fast</i>, <i>too slow</i>, <i>higher</i>. Tilting just the phone doesn't count.</li>
-          </ol>
-        </div>
-        <div class="note"><a href="old-routine/">Full routine with six moves, rooms and a leaderboard →</a></div>
+      <div class="card runbox">
+        <div class="runT">How to run it</div>
+        <ul>
+          <li><b>Show this screen.</b> Everyone scans the QR code.</li>
+          <li>On the phone: <b>Let's go → Allow → Start</b>. Volume up.</li>
+          <li>Phone in the <b>right hand</b>, held like the picture.</li>
+          <li>It counts and coaches <b>10 slow reaches</b> (about 2 min).</li>
+        </ul>
+        <div class="fig" id="lapGuide" style="height:140px"></div>
+        <a class="grp" href="collab/">Doing it together? Open the group screen →</a>
+        <div class="note" style="text-align:center">Everyone live on one screen, up to 20 people.</div>
       </div>
     </div>
+    <div class="note" style="margin-top:10px"><a href="old-routine/">Full routine with six moves, rooms and a leaderboard →</a></div>
   </div>
 
 <script src="stretch-core.js"></script>

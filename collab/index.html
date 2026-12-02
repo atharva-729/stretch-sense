@@ -36,7 +36,7 @@
   .bar .status.go { color:var(--ok); border-color:var(--ok); }
   .bar button { width:auto; padding:14px 26px; font-size:16px; }
   .top { display:grid; grid-template-columns:300px 1fr; gap:18px; align-items:start; }
-  .bigqr { background:#fff; border-radius:14px; padding:12px; width:240px; margin:8px auto; } .bigqr svg { display:block; width:100%; height:auto; }
+  .bigqr { background:#fff; border-radius:14px; padding:10px; width:200px; margin:8px auto; } .bigqr svg { display:block; width:100%; height:auto; }
   .url { font-size:11px; color:var(--dim); word-break:break-all; text-align:center; user-select:text; }
   .people { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:12px; }
   .person { background:var(--panel); border:2px solid var(--line); border-radius:14px; padding:10px 12px; }
@@ -44,7 +44,21 @@
   .person .nm { font-size:17px; font-weight:800; display:flex; justify-content:space-between; gap:8px; }
   .person .reps { font-size:30px; font-weight:800; } .person .reps small { font-size:15px; color:var(--dim); }
   .person .step { font-size:12px; color:var(--dim); }
-  .person canvas { width:100%; aspect-ratio:1.25; display:block; border-radius:10px; background:#11131a; margin:6px 0; }
+  .person canvas { width:100%; max-width:175px; aspect-ratio:1.25; display:block; border-radius:10px; background:#11131a; margin:6px auto; }
+  /* more than 4 people: compact cards (small live figure on the left), so 20 people fit on one laptop screen */
+  .people.compact { grid-template-columns:repeat(auto-fill, minmax(175px, 1fr)); gap:6px; }
+  .people.compact .person { display:grid; grid-template-columns:62px 1fr; column-gap:8px; align-items:center; padding:4px 8px; }
+  .people.compact .person canvas { grid-column:1; grid-row:1 / span 3; width:62px; margin:0; }
+  .people.compact .person .nm, .people.compact .person .step, .people.compact .person .tip { grid-column:2; }
+  .people.compact .person .nm { font-size:14px; } .people.compact .person .reps { font-size:18px; } .people.compact .person .reps small { font-size:12px; }
+  .people.compact .person .step { font-size:11px; } .people.compact .person .tip { font-size:12px; min-height:0; line-height:1.2; }
+  .people.compact .person .pbar2 { grid-column:1 / -1; margin-top:4px; }
+  /* for whoever runs the laptop: shown while nobody has joined, and from the Instructions button */
+  .help { background:#11131a; border:1px solid var(--line); border-radius:16px; padding:14px 20px; font-size:17px; }
+  .help h2 { font-size:24px; margin:0 0 4px; }
+  .help ul { margin:0; padding-left:22px; } .help li { margin:6px 0; line-height:1.35; } .help li::marker { color:var(--ok); } .help b { color:var(--ink); }
+  .help .tell { margin-top:12px; background:#2a2412; border:2px solid var(--warn); border-radius:14px; padding:8px 16px; }
+  .help .tell .t { color:var(--warn); font-weight:800; font-size:15px; letter-spacing:.5px; } .help .tell b { color:var(--warn); } .help .tell li::marker { color:var(--warn); }
   .person .tip { font-size:14px; font-weight:700; min-height:38px; line-height:1.3; }
   .person .tip.fix { color:var(--warn); } .person .tip.fast, .person .tip.drift { color:var(--blow); } .person .tip.good { color:var(--ok); } .person .tip.bad { color:var(--stop); }
   .pbar2 { height:6px; background:#0a0b0e; border-radius:3px; overflow:hidden; } .pbar2 i { display:block; height:100%; width:0; background:var(--ok); }
@@ -110,15 +124,34 @@
         <div class="bigqr" id="qr"></div>
         <div class="url" id="url"></div>
         <div class="hand" style="font-size:14px; margin-top:10px">📱 Phone in your RIGHT hand, the whole time</div>
-        <div class="fig" id="lapGuide" style="height:200px"></div>
+        <div class="fig" id="lapGuide" style="height:130px"></div>
       </div>
       <div>
         <div class="bar">
           <div class="status" id="status">Waiting for people to join…</div>
           <button id="begin" class="primary">Begin</button>
           <button id="reset">New round</button>
+          <button id="helpBtn">Instructions</button>
         </div>
         <div class="group" id="group"></div>
+        <div class="help hidden" id="help">
+          <h2>Run a group stretch</h2>
+          <ul>
+            <li><b>Share this screen.</b> Everyone scans the QR code on the left.</li>
+            <li>On their phone: <b>type a name, tap I'm ready, Allow</b>. The phone explains the exercise.</li>
+            <li>When everyone shows <b>"ready ✓"</b>, press <b>Begin</b>. Everyone does 10 slow reaches; their card shows it live.</li>
+            <li>Results appear when everyone has finished. <b>New round</b> to go again.</li>
+          </ul>
+          <div class="tell">
+            <div class="t">TELL EVERYONE</div>
+            <ul>
+              <li>Phone in the <b>right hand</b>, arm straight, the whole time</li>
+              <li>The <b>top of the phone points where your fingers point</b></li>
+              <li><b>Volume up</b> · iPhone: tap <b>Allow</b></li>
+            </ul>
+          </div>
+          <div class="note" style="margin-top:8px">Up to 20 people at once. No camera, no microphone: just each phone's motion sensors.</div>
+        </div>
         <div class="people" id="people"></div>
         <div id="results" class="card hidden">
           <div class="lbl">Results</div>

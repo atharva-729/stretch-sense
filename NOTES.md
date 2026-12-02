@@ -59,3 +59,12 @@ The person building the lab isn't a fitness expert, so the references are record
 - For the next demo the brief is one exercise, done seated, phone in the right hand. The main page is now that demo (seated overhead reach, 45 s). The previous app moved to `old-routine/`; shared code stays at the root and the old page loads it with `window.STRETCH_BASE = "../"`.
 - Live feedback (`coach.js`) runs on every motion event: rep state machine, speed, height, and drift from the side plane, with spoken cues through speech synthesis. It's rate-limited to one cue every 2.5 s, except that corrections at the end of a rep always get through.
 - "Phone in your RIGHT hand" is now on every screen and in every move's grip text.
+
+## Laptop screens made for whoever runs them
+
+- Solo page (`index.html`, laptop view): the QR code, the "like this / not like this" grip panel and "How to run it" sit side by side. Everything fits on a 1366×650 screen with no scrolling. "How to run it" has four short steps (Let's go → Allow → Start) and a button to the group screen.
+- Group screen (`collab/`):
+  - while nobody has joined, an instructions panel for the host (four steps and a "Tell everyone" box; the Instructions button brings it back);
+  - a smaller left column;
+  - past 4 people, compact cards with a small live figure, so 20 people fit on one 1366×650 screen (live figures are set up again when the size changes).
+- `tests/fake-players.html?r=ROOM&b=0&n=20`: simulated phones for the group screen through the real relay. They go ready, then on Begin do 10 reaches and send a score. Checked with 4 and 20.
