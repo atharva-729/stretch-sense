@@ -123,13 +123,20 @@
     // 2. hold still with the arm down: that's the starting position
     if (!stopReq) U.say("Arm down by your side. Hold still.");
     $("lCue").className = "cue info"; $("lCue").textContent = "Arm resting down by your side · hold still";
-    for (let k = DEMO.READY_S; k > 0 && !stopReq; k--) { $("lPhase").textContent = `starting in ${k}`; if (k <= 3) U.beep(660, 120); await sleep(1000); }
+    for (let tries = 0; ; tries++) {
+      for (let k = DEMO.READY_S; k > 0 && !stopReq; k--) { $("lPhase").textContent = `starting in ${k}`; if (k <= 3) U.beep(660, 120); await sleep(1000); }
+      if (stopReq) break;
+      const moved = coach.finishCalibration();
+      if (moved <= C.CALIB_MAX_DEG || tries >= 2) break;
+      U.say("I felt some movement. Arm down by your side, and hold still."); // the start position would be wrong: again
+      $("lCue").textContent = "I felt movement · arm down by your side · hold still"; $("lCue").className = "cue fix";
+      coach.calib = []; await sleep(1500);
+    }
 
     // 3. the reps
     let lastIdleSay = 0;
     const t0 = performance.now();
     if (!stopReq) {
-      coach.finishCalibration();
       mode = "go"; U.startCapture(); U.beep(990, 300);
       U.say("Go! Out to the side, and up, slowly.");
       $("lCue").className = "cue info"; $("lCue").textContent = "Go! Out to the side and up, slowly";
@@ -161,7 +168,10 @@
       const rec = { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, move: DEMO.MOVE, variant: "good", kind: "attempt",
         t: new Date().toISOString(), ua: navigator.userAgent, durationS: secs, demo: "seated_reach",
         reps: reps.map((r) => ({ peak: r.peak, upS: +r.upS.toFixed(2), downS: +r.downS.toFixed(2), cue: r.cue })), samples };
-      const recs = U.store.load(); recs.push(rec); U.store.save(recs);
+      // raw motion is ~0.3 MB a round and phone storage is ~5 MB: keep only the last 3 rounds of raw data (the log stays)
+      let recs = U.store.load(); recs.push(rec);
+      const rounds = recs.filter((x) => x.demo); if (rounds.length > 3) { const drop = new Set(rounds.slice(0, rounds.length - 3).map((x) => x.id)); recs = recs.filter((x) => !drop.has(x.id)); }
+      U.store.save(recs);
       score = S.score(rec, DEMO.MOVE, refs).total;
     }
     const cnt = (f) => reps.filter(f).length;

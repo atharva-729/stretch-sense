@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Stretch Sense · together</title>
+<link rel="stylesheet" href="../phone.css">
+<style>
+  body { max-width:760px; margin:0 auto; }
+  body.wide { max-width:1400px; padding:20px 28px 40px; user-select:auto; -webkit-user-select:auto; }
+  .hand { text-align:center; font-size:15px; color:var(--warn); padding:10px; border:2px solid var(--warn); border-radius:12px; margin:8px 0; font-weight:600; }
+  .fig { height:230px; display:flex; justify-content:center; margin:6px auto; }
+  .fig > canvas { height:100%; aspect-ratio:1; display:block; border-radius:12px; background:#181a21; }
+  ol.steps { margin:8px 0 0; padding-left:20px; } ol.steps li { margin:5px 0; } ol.steps b { color:var(--ink); }
+  .note { color:var(--dim); font-size:12px; }
+  .link { font-size:13px; padding:8px 12px; border-radius:10px; background:var(--panel); border:1px solid var(--line); margin:6px 0; }
+  .link.ok { color:var(--ok); } .link.connecting, .link.nostage { color:var(--warn); }
+  /* phone live screen */
+  #live { position:fixed; inset:0; background:var(--bg); padding:14px 16px; display:flex; flex-direction:column; z-index:5; overflow:auto; }
+  #live canvas { width:100%; max-width:300px; aspect-ratio:1; margin:0 auto; display:block; border-radius:12px; background:#181a21; }
+  .liveTop { display:flex; justify-content:space-between; align-items:baseline; }
+  .bigcount { font-size:56px; font-weight:800; line-height:1; } .bigcount small { font-size:24px; color:var(--dim); font-weight:600; }
+  .phase { color:var(--dim); font-size:14px; text-align:right; }
+  .tracking { font-size:13px; text-align:center; margin:6px 0 0; } .tracking.ok { color:var(--ok); } .tracking.bad { color:var(--stop); font-weight:700; }
+  .cue { text-align:center; font-size:23px; font-weight:800; min-height:60px; margin:8px 0 4px; line-height:1.25; }
+  .cue.fix { color:var(--warn); } .cue.fast, .cue.drift { color:var(--blow); } .cue.good { color:var(--ok); } .cue.info { color:var(--ink); }
+  .cue.explain { font-size:17px; font-weight:600; text-align:left; } .cue.explain div { margin:6px 0; }
+  .pbar { height:8px; background:#0a0b0e; border-radius:4px; overflow:hidden; margin:10px 0; } .pbar i { display:block; height:100%; width:0; background:var(--ok); }
+  .score { font-size:64px; font-weight:800; line-height:1; }
+  .plain div { font-size:15px; margin:6px 0; } .plain .good { color:var(--ok); } .plain .bad { color:var(--warn); }
+  /* laptop shared screen */
+  .lhead { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; }
+  .code { font-size:40px; font-weight:800; letter-spacing:6px; color:var(--accent); line-height:1; }
+  .bar { display:flex; gap:12px; align-items:center; margin:12px 0; }
+  .bar .status { flex:1; font-size:16px; padding:12px 14px; border-radius:12px; background:var(--panel); border:1px solid var(--line); }
+  .bar .status.go { color:var(--ok); border-color:var(--ok); }
+  .bar button { width:auto; padding:14px 26px; font-size:16px; }
+  .top { display:grid; grid-template-columns:300px 1fr; gap:18px; align-items:start; }
+  .bigqr { background:#fff; border-radius:14px; padding:12px; width:240px; margin:8px auto; } .bigqr svg { display:block; width:100%; height:auto; }
+  .url { font-size:11px; color:var(--dim); word-break:break-all; text-align:center; user-select:text; }
+  .people { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:12px; }
+  .person { background:var(--panel); border:2px solid var(--line); border-radius:14px; padding:10px 12px; }
+  .person.going { border-color:var(--accent); } .person.done { border-color:var(--ok); } .person.stale { opacity:.45; }
+  .person .nm { font-size:17px; font-weight:800; display:flex; justify-content:space-between; gap:8px; }
+  .person .reps { font-size:30px; font-weight:800; } .person .reps small { font-size:15px; color:var(--dim); }
+  .person .step { font-size:12px; color:var(--dim); }
+  .person canvas { width:100%; aspect-ratio:1.25; display:block; border-radius:10px; background:#11131a; margin:6px 0; }
+  .person .tip { font-size:14px; font-weight:700; min-height:38px; line-height:1.3; }
+  .person .tip.fix { color:var(--warn); } .person .tip.fast, .person .tip.drift { color:var(--blow); } .person .tip.good { color:var(--ok); } .person .tip.bad { color:var(--stop); }
+  .pbar2 { height:6px; background:#0a0b0e; border-radius:3px; overflow:hidden; } .pbar2 i { display:block; height:100%; width:0; background:var(--ok); }
+  .group { font-size:15px; color:var(--dim); margin:4px 0 10px; } .group b { color:var(--ink); font-size:20px; }
+  table.res { font-size:15px; } table.res th { color:var(--dim); font-weight:500; text-align:left; padding:6px 4px; font-size:12px; }
+  table.res td { padding:7px 4px; text-align:left; border-top:1px solid var(--line); } table.res td.n { text-align:right; font-variant-numeric:tabular-nums; }
+</style>
+</head>
+<body>
+  <!-- =============================== PHONE =============================== -->
+  <div id="phoneView" class="hidden">
+    <h1>Stretch together: seated overhead reach</h1>
+    <div class="sub">Your phone coaches you through 10 reaches. Your progress shows on the shared screen.</div>
+    <div class="link" id="link">–</div>
+    <div class="hand">📱 Keep the phone in your RIGHT hand, screen facing you, the whole time.</div>
+    <div class="card">
+      <div class="fig" id="guide"></div>
+      <ol class="steps">
+        <li><b>Sit tall</b>, feet flat. No need to stand up.</li>
+        <li><b>Phone in your right hand</b>, arm resting down by your side.</li>
+        <li>When the host presses Begin: <b>raise the arm out to the side and up until it's vertical</b>, slowly, then <b>lower it slowly</b>. 10 times.</li>
+      </ol>
+    </div>
+    <div id="joinCard" class="card">
+      <div class="lbl">Your name (shown on the shared screen)</div>
+      <input type="text" id="pName" maxlength="24" placeholder="e.g. Priya" style="margin:6px 0 10px">
+      <button id="enable" class="primary">I'm ready: enable sensors</button>
+      <div class="small" style="margin-top:8px">Allow motion access. <b>Volume up</b> (iPhone: silent switch off): the coach talks.</div>
+      <div id="introWarn" class="small bad" style="margin-top:8px"></div>
+    </div>
+    <div id="summary" class="card hidden">
+      <div class="lbl">Your score</div>
+      <div class="score" id="sScore">–</div>
+      <div class="small" id="sHow"></div>
+      <div class="plain" id="sPlain" style="margin-top:10px"></div>
+      <div class="small" style="margin-top:8px">Look at the shared screen for everyone's results.</div>
+    </div>
+    <div class="note" style="text-align:center; margin-top:14px"><a href="../">On your own instead</a> · together v1</div>
+  </div>
+
+  <!-- phone live screen -->
+  <div id="live" class="hidden">
+    <div class="hand" style="margin:0 0 8px">📱 Phone in your RIGHT hand</div>
+    <div class="liveTop"><div class="bigcount" id="lCount">0<small> / 10</small></div><div class="phase" id="lPhase"></div></div>
+    <canvas id="liveFig"></canvas>
+    <div class="tracking" id="lTrack"></div>
+    <div class="cue info" id="lCue"></div>
+    <div class="pbar"><i id="lBar"></i></div>
+    <button id="solo" class="hidden" style="margin-bottom:8px">Start on my own (don't wait for the host)</button>
+    <button id="stop">Stop</button>
+  </div>
+
+  <!-- =============================== LAPTOP =============================== -->
+  <div id="laptopView" class="hidden">
+    <div class="lhead">
+      <div><h1 style="font-size:28px">Stretch together · seated overhead reach</h1>
+        <div class="sub">Everyone's phone coaches them through 10 reaches. This screen shows each person live. No camera, no microphone: just each phone's motion sensors.</div></div>
+      <div style="text-align:right"><div class="lbl">Room</div><div class="code" id="room">–</div><div class="small" id="relay">connecting…</div></div>
+    </div>
+    <div class="top">
+      <div class="card" style="text-align:center; margin:0">
+        <div style="font-size:19px; font-weight:800">Scan to join</div>
+        <div class="bigqr" id="qr"></div>
+        <div class="url" id="url"></div>
+        <div class="hand" style="font-size:14px; margin-top:10px">📱 Phone in your RIGHT hand, the whole time</div>
+        <div class="fig" id="lapGuide" style="height:200px"></div>
+      </div>
+      <div>
+        <div class="bar">
+          <div class="status" id="status">Waiting for people to join…</div>
+          <button id="begin" class="primary">Begin</button>
+          <button id="reset">New round</button>
+        </div>
+        <div class="group" id="group"></div>
+        <div class="people" id="people"></div>
+        <div id="results" class="card hidden">
+          <div class="lbl">Results</div>
+          <table class="res" id="resTable"></table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>window.STRETCH_BASE = "../";</script>
+<script src="../stretch-core.js"></script>
+<script src="../tests/synth.js"></script>
+<script src="../vendor/qrcode.js"></script>
+<script src="../relay.js"></script>
+<script src="../phonelink.js"></script>
+<script src="../figures.js"></script>
+<script src="../ui.js"></script>
+<script src="../coach.js"></script>
+<script src="host.js"></script>
+<script src="player.js"></script>
+</body>
+</html>

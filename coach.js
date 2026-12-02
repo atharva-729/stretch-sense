@@ -28,6 +28,7 @@
     LIVE_FAST_DPS: 140,    // live: moving faster than this (°/s) -> "slower" straight away
     DRIFT_DEG: 25,         // live and per rep: leaving the side plane by more than this -> "keep it out to the side"
     CUE_GAP_S: 2.5,        // never two cues closer than this
+    CALIB_MAX_DEG: 15,     // moving more than this during "hold still" -> ask again (the start position would be wrong)
   };
 
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -48,10 +49,14 @@
   }
   // During the countdown: collect gravity while the arm rests by the side
   Coach.prototype.calibrate = function (g) { this.calib.push(g.slice()); if (this.calib.length > 120) this.calib.shift(); };
+  // Sets the start position. Returns how much the phone moved while it should have been still (degrees):
+  // above CALIB_MAX_DEG the page asks the person to hold still again.
   Coach.prototype.finishCalibration = function () {
     const c = this.calib.length ? this.calib : [this.g || [0, -9.8, 0]];
     this.u0 = unit([0, 1, 2].map((i) => c.reduce((s, v) => s + v[i], 0) / c.length));
+    const spread = c.length > 5 ? Math.max(...c.map((v) => angle(unit(v), this.u0))) : 0;
     this.calib = [];
+    return spread;
   };
   Coach.prototype.cue = function (text, kind, force) {
     const now = this.t;
