@@ -65,34 +65,41 @@
   // what the round is doing right now: off | ready (arm down, hold) | top (arm up, hold) | lower | go (reps)
   let mode = "off";
 
-  // SIM mode (?sim, or ?sim=facing for the "screen facing you" grip): no sensors, a simulated arm that follows the steps
+  // SIM mode: no sensors, a simulated arm that follows the steps. ?sim = phone along the arm, ?sim=facing = held
+  // "screen facing you" (barely tilts), ?sim=wrist = only the phone tilting in the hand at desk level (should not count)
   let simTimer = null;
   function simFeed(fn) {
-    const facing = Q.get("sim") === "facing", R = Math.PI / 180, ease = (p) => (1 - Math.cos(Math.PI * p)) / 2;
-    let th = 0, last = performance.now(), repT = 0;
+    const kind = Q.get("sim"), R = Math.PI / 180, ease = (p) => (1 - Math.cos(Math.PI * p)) / 2;
+    const radius = kind === "wrist" ? 0.05 : 0.6; // m: the circle the phone moves on
+    let th = 0, last = performance.now(), repT = 0, w0 = 0;
     simTimer = setInterval(() => {
       const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
+      const th0 = th;
       if (mode === "go") { repT += dt; const ph = repT % 6.6; th = ph < 0.6 ? 0 : ph < 3.6 ? 175 * ease((ph - 0.6) / 3) : 175 * (1 - ease((ph - 3.6) / 3)); }
       else { const goal = mode === "top" ? 172 : 0; th += Math.sign(goal - th) * Math.min(Math.abs(goal - th), 90 * dt); }
       let g;
-      if (facing) { const f = Math.max(0, Math.min(90, th - 90)) * R; g = [0, 9.81 * Math.cos(f), 9.81 * Math.sin(f)]; }
+      if (kind === "facing") { const f = Math.max(0, Math.min(90, th - 90)) * R; g = [0, 9.81 * Math.cos(f), 9.81 * Math.sin(f)]; }
       else g = [9.81 * Math.sin(th * R), 9.81 * Math.cos(th * R), 0];
-      fn(g.map((v) => v + 0.1 * (Math.random() - 0.5)), null, now);
+      const w = dt > 0 ? ((th - th0) * R) / dt : 0, al = dt > 0 ? (w - w0) / dt : 0; w0 = w; // arm turn rate (rad/s)
+      const n = () => 0.08 * (Math.random() - 0.5);
+      fn(g.map((v) => v + 0.1 * (Math.random() - 0.5)), [n(), n(), w / R + n()], now, [-w * w * radius + n(), al * radius + n(), n()]);
     }, 16);
   }
 
   // Spoken (and shown) before every round, about 12 seconds
   const INTRO = [
     "Here's how it works.",
-    "Hold the phone firmly in your right hand, with your arm straight. You don't need to look at the screen: I'll talk you through it.",
+    "Hold the phone firmly in your right hand, like an extension of your arm. It must tilt with your arm: when your arm is up, the top of the phone points at the ceiling.",
     "First, I'll learn your arm: arm down by your side, then arm straight up.",
-    "Then, ten slow reaches, out to the side and up, and back down.",
-    "I'll count each one, and tell you if you're too fast, too slow, or not high enough.",
+    "Then ten slow reaches: out to the side and up, and back down when I say down.",
+    "I'll count each one. You don't need to look at the screen.",
   ];
 
   let running = false, stopReq = false;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  $("stop").addEventListener("click", () => { stopReq = true; });
+  let skipIntro = () => {};
+  $("stop").addEventListener("click", () => { stopReq = true; skipIntro(); });
+  $("skipIntro").addEventListener("click", () => skipIntro());
   $("again").addEventListener("click", () => { $("summary").classList.add("hidden"); $("start").click(); });
 
   $("start").addEventListener("click", async () => {
@@ -102,7 +109,11 @@
     running = true; stopReq = false;
 
     let done = false;
-    const coach = new ReachCoach.Coach({ targets: targets || undefined,
+    const coach = new ReachCoach.Coach({ targets: targets || undefined, armCheck: !Q.has("nocheck"),
+      onReject: () => { // only the phone tilted (hand at desk level): not counted
+        U.say("That one didn't count. Only the phone tilted. Lift your whole arm.");
+        cueText("Didn't count: only the phone tilted · lift your whole arm", "bad");
+      },
       onCue: (text, kind) => { U.say(text); $("lCue").textContent = text; $("lCue").className = "cue " + kind; },
       onRep: (r, n) => {
         $("lCount").innerHTML = `${n}<small> / ${DEMO.REPS}</small>`;
@@ -123,15 +134,20 @@
     $("lTrack").className = "tracking"; $("lTrack").textContent = "This is you: the blue arm will follow your phone · green dashes: reach this high";
 
     mode = "ready";
-    const onSample = (g, r, t) => { if (mode === "ready" || mode === "top") coach.calibrate(g, t); if (mode !== "off") coach.push(g, t); };
+    const onSample = (g, r, t, a) => { if (mode === "ready" || mode === "top") coach.calibrate(g, t); if (mode !== "off") coach.push(g, t, r, a); };
     const off = U.onSample(onSample);
     if (U.SIM) simFeed(onSample);
     try { if ("wakeLock" in navigator) await navigator.wakeLock.request("screen"); } catch {}
 
-    // 1. explanation (wait for the voice to finish, at most ~18 s; at least 6 s so it can be read)
+    // 1. explanation (wait for the voice to finish, at most ~22 s; at least 6 s so it can be read; or until "Skip intro")
+    let skipped = false;
+    const skipP = new Promise((r) => { skipIntro = () => { skipped = true; try { speechSynthesis.cancel(); } catch {} r(); }; });
+    $("skipIntro").classList.remove("hidden");
     const t0i = performance.now();
-    await Promise.race([intro, sleep(18000)]);
-    if (performance.now() - t0i < 6000) await sleep(6000 - (performance.now() - t0i));
+    await Promise.race([intro, sleep(22000), skipP]);
+    if (!skipped && performance.now() - t0i < 6000) await Promise.race([sleep(6000 - (performance.now() - t0i)), skipP]);
+    skipIntro = () => {}; $("skipIntro").classList.add("hidden");
+    if (skipped) await sleep(400); // iPhone drops speech started straight after a cancel
 
     // 2. arm down, hold still: the first calibration point
     if (!stopReq) U.say("Arm down by your side. Hold still.");
@@ -147,13 +163,21 @@
     }
 
     // 3. arm straight up, hold it: the second calibration point (from here on, 180° = where you held your arm up)
+    // If the phone hardly tilted (held upright the whole time, like "screen facing you"), explain once and ask again.
     if (!stopReq) {
       mode = "top"; U.beep(880, 150);
-      for (let attempt = 0; attempt < 2 && !stopReq && !coach.uTop; attempt++) {
+      let why = "first", toldTilt = false;
+      for (let attempt = 0; attempt < 3 && !stopReq; attempt++) {
         clearCalib();
-        U.say(attempt ? "Raise your arm straight up, and keep it still up there for a moment." : "Good. Now raise your arm straight up, as high as it goes, and hold it there.");
-        cueText("Arm straight up, as high as it goes · hold it there");
+        const line = {
+          first: "Good. Now raise your arm straight up, as high as it goes, and hold it there.",
+          noup: "Raise your arm straight up, and keep it still up there for a moment.",
+          tilt: "Your phone hardly tilted. Lower your arm. Hold the phone like an extension of your arm, so that at the top, the top of the phone points at the ceiling. Now, arm straight up again, and hold it.",
+        }[why];
+        const spoken = U.say(line);
+        cueText(why === "tilt" ? "The phone hardly tilted · let it tilt with your arm: at the top, the top of the phone points at the ceiling" : "Arm straight up, as high as it goes · hold it there", why === "first" ? "info" : "fix");
         $("lTrack").className = "tracking"; $("lTrack").textContent = "Learning where “arm up” is for you";
+        if (why === "tilt") { await Promise.race([spoken, sleep(16000)]); clearCalib(); } // the arm was still up: start fresh once they've heard it
         const tA = performance.now();
         while (!stopReq && performance.now() - tA < DEMO.TOP_WAIT_S * 1000) {
           drawLive(Math.min(180, coach.angle), 180);
@@ -162,9 +186,13 @@
           if (p.ready && performance.now() - tA > DEMO.TOP_MIN_S * 1000) { coach.finishTop(); break; }
           await sleep(50);
         }
+        if (coach.uTop && (coach.timingOK || toldTilt)) break;           // good, or already explained once: go with it
+        if (coach.uTop) { coach.clearTop(); why = "tilt"; toldTilt = true; continue; }
+        if (why === "noup") break;                                        // asked twice already
+        why = "noup";
       }
       if (!stopReq && coach.uTop) {
-        U.beep(990, 150); U.say("Got it. Now lower your arm to your side.");
+        U.beep(990, 150); U.say("Got it. Now lower your arm to your side. Keep holding the phone the same way.");
         cueText("Got it ✓ · lower your arm to your side", "good");
       } else if (!stopReq) {
         U.say("I couldn't feel your arm go up. Let's start anyway. Keep the phone in your right hand.");
@@ -205,12 +233,13 @@
     $("live").classList.add("hidden"); running = false;
 
     // ---------------- summary, in plain words ----------------
-    const reps = coach.reps, n = reps.length, score = coach.score(DEMO.REPS);
-    if (n && samples.length > 60) {
+    const reps = coach.reps, n = reps.length, score = coach.score(DEMO.REPS), rejected = coach.rejected.length;
+    if ((n || rejected) && samples.length > 60) {
       const rec = { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, move: DEMO.MOVE, variant: "good", kind: "attempt",
         t: new Date().toISOString(), ua: navigator.userAgent, durationS: secs, demo: "seated_reach", score,
         calib: { span: coach.span, timingOK: coach.timingOK }, targets: { peak: C.TARGET_PEAK, up: C.TARGET_UP_S, down: C.TARGET_DOWN_S },
-        reps: reps.map((r) => ({ peak: r.peak, upS: +r.upS.toFixed(2), downS: +r.downS.toFixed(2), cue: r.cue })), samples };
+        reps: reps.map((r) => ({ peak: r.peak, upS: +r.upS.toFixed(2), downS: +r.downS.toFixed(2), radius: r.radius, cue: r.cue })),
+        rejected: coach.rejected.map((r) => ({ peak: r.peak, radius: r.radius })), samples };
       // raw motion is ~0.3 MB a round and phone storage is ~5 MB: keep only the last 3 rounds of raw data (the log stays)
       let recs = U.store.load(); recs.push(rec);
       const rounds = recs.filter((x) => x.demo); if (rounds.length > 3) { const drop = new Set(rounds.slice(0, rounds.length - 3).map((x) => x.id)); recs = recs.filter((x) => !drop.has(x.id)); }
@@ -220,8 +249,9 @@
     const full = cnt((r) => r.full), notHoriz = cnt((r) => !r.horizontal), short = cnt((r) => r.horizontal && !r.full);
     const fast = cnt((r) => r.fastUp || r.fastDown), fastDown = cnt((r) => r.fastDown), slow = cnt((r) => r.slow), clean = cnt((r) => r.kind === "good");
     const lines = [];
-    if (!n) lines.push(`<div class="bad">No reps detected. The phone has to move with your arm: hold it in your right hand, start with the arm down by your side, and raise it all the way up.</div>`);
-    else {
+    if (rejected) lines.push(`<div class="bad"><b>${rejected}</b> movement${rejected === 1 ? "" : "s"} didn't count: only the phone tilted, your arm didn't go up. Lift your whole arm.</div>`);
+    if (!n && !rejected) lines.push(`<div class="bad">No reps detected. The phone has to move with your arm: hold it in your right hand, start with the arm down by your side, and raise it all the way up.</div>`);
+    else if (n) {
       lines.push(`<div>You did <b>${n}</b> rep${n === 1 ? "" : "s"} in ${secs} seconds${stopReq ? " (stopped early)" : ""}.</div>`);
       lines.push(`<div class="${full === n ? "good" : ""}"><b>${full} of ${n}</b> went all the way up${full === n ? ". Great reach." : "."}</div>`);
       if (short) lines.push(`<div class="bad">${short} stopped before the top: reach straight up.</div>`);
@@ -235,14 +265,15 @@
     }
     $("summary").classList.remove("hidden");
     $("sScore").textContent = score;
-    $("sHow").textContent = n ? (coach.timingOK ? "Score out of 100: 60 for how high you reached, 40 for a steady speed up and down." : "Score out of 100, for how high you reached.") + (n < DEMO.REPS ? ` Lower because you did ${n} of ${DEMO.REPS} reps.` : "") : "No movement, no score.";
+    $("sHow").textContent = n ? (coach.timingOK ? "Score out of 100: 60 for how high you reached, 40 for a steady speed up and down." : "Score out of 100, for how high you reached.") + (n < DEMO.REPS ? ` Lower because you did ${n} of ${DEMO.REPS} reps.` : "") : rejected ? "Only the phone tilted, so no score." : "No movement, no score.";
     $("sPlain").innerHTML = lines.join("");
-    $("sReps").innerHTML = n ? `<tr><th>#</th><th class="n">height</th><th class="n">up</th><th class="n">down</th><th>coach said</th></tr>` +
-      reps.map((r, i) => `<tr><td>${i + 1}</td><td class="n">${Math.min(180, r.peak)}°</td><td class="n">${r.upS.toFixed(1)} s</td><td class="n">${r.downS.toFixed(1)} s</td><td>${r.cue}</td></tr>`).join("") : "";
+    $("sReps").innerHTML = n || rejected ? `<tr><th>#</th><th class="n">height</th><th class="n">up</th><th class="n">down</th><th class="n">arc</th><th>coach said</th></tr>` +
+      reps.map((r, i) => `<tr><td>${i + 1}</td><td class="n">${Math.min(180, r.peak)}°</td><td class="n">${r.upS.toFixed(1)} s</td><td class="n">${r.downS.toFixed(1)} s</td><td class="n">${r.radius == null ? "–" : r.radius.toFixed(2) + " m"}</td><td>${r.cue}</td></tr>`).join("") +
+      coach.rejected.map((r) => `<tr><td>✗</td><td class="n">${Math.min(180, r.peak)}°</td><td class="n">${r.upS.toFixed(1)} s</td><td class="n">${r.downS.toFixed(1)} s</td><td class="n">${r.radius.toFixed(2)} m</td><td>didn't count: only the phone tilted</td></tr>`).join("") : "";
     if (n) { const log = loadLog(); log.push({ t: Date.now(), reps: n, full, score, secs }); try { localStorage.setItem(LOG_KEY, JSON.stringify(log.slice(-200))); } catch {} renderLog(); }
     const fixes = {}; for (const r of reps) if (r.kind !== "good") fixes[r.cue] = (fixes[r.cue] || 0) + 1;
     const top = Object.entries(fixes).sort((a, b) => b[1] - a[1])[0];
-    U.say(n ? `Done. ${n} reps, ${full} all the way up. Your score is ${score}.${top ? ` Next time: ${top[0].split(". ").pop()}.` : " Great form."}`
+    U.say(!n && rejected ? "Done. None of those counted: only the phone tilted. Next time, lift your whole arm." : n ? `Done. ${n} reps, ${full} all the way up. Your score is ${score}.${top ? ` Next time: ${top[0].split(". ").pop()}.` : " Great form."}`
       : "Done. I didn't feel any reps. Hold the phone in your right hand, and raise your arm all the way up.");
     $("summary").scrollIntoView({ behavior: "smooth" });
   });

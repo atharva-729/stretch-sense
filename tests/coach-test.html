@@ -33,10 +33,21 @@
   // One session: returns the coach after the reps. sc = { grip, peak, up, down, reps, top (do the arm-up step), seed }
   function session(sc) {
     const r = rng(sc.seed || 1), hz = 60, grip = GRIPS[sc.grip];
-    const reps = [];
-    const coach = new ReachCoach.Coach({ targets: sc.targets, onRep: (rep) => reps.push(rep) });
+    const reps = [], cues = [];
+    const coach = new ReachCoach.Coach({ targets: sc.targets, onRep: (rep) => reps.push(rep), onCue: (text) => cues.push(text) });
     let t = 0; const g = (th) => { const v = app(T(grip(th)), [0, 9.81, 0]); return v.map((x) => (sc.flip ? -x : x) + 0.15 * gauss(r)); };
-    const feed = (th, calib) => { const s = g(th); if (calib) coach.calibrate(s, t); coach.push(s, t); t += 1000 / hz * (0.9 + 0.2 * r()); };
+    // gyro (the phone's own turn rate, °/s) and linear acceleration: the hand moves on a circle of radius sc.radius
+    // (0.6 m = whole arm, 0.05 m = only the phone tilting in the hand), at the rate the angle th changes
+    let thP = 0, wP = 0, tP = 0;
+    const motion = (th) => {
+      const dt = Math.max(1e-3, (t - tP) / 1000);
+      const G1 = grip(thP), G2 = grip(th), Rr = mul(T(G1), G2), tr = Rr[0][0] + Rr[1][1] + Rr[2][2];
+      const wPhone = (Math.acos(Math.max(-1, Math.min(1, (tr - 1) / 2))) / dt) / RAD; // °/s
+      const w = ((th - thP) * RAD) / dt, al = (w - wP) / dt, rad = sc.radius == null ? 0.6 : sc.radius;
+      thP = th; wP = w; tP = t;
+      return { rot: [0.5 * gauss(r), 0.5 * gauss(r), wPhone + 0.5 * gauss(r)], lin: [-w * w * rad + 0.06 * gauss(r), al * rad + 0.06 * gauss(r), 0.06 * gauss(r)] };
+    };
+    const feed = (th, calib) => { const s = g(th), m = motion(th); if (calib) coach.calibrate(s, t); coach.push(s, t, sc.noGyro ? null : m.rot, sc.noGyro ? null : m.lin); t += 1000 / hz * (0.9 + 0.2 * r()); };
     // 1. arm down, hold still 4 s
     for (let k = 0; k < 4 * hz; k++) feed(0, true);
     const still = coach.finishCalibration();
@@ -58,7 +69,7 @@
       for (let k = 0; k < sc.down * hz; k++) feed(sc.peak * (1 - ease(k / (sc.down * hz))));
     }
     for (let k = 0; k < hz; k++) feed(0);
-    return { coach, reps, still, span, holdS: waited / hz, score: coach.score(10) };
+    return { coach, reps, still, span, holdS: waited / hz, score: coach.score(10), cues };
   }
 
   const base = { peak: 175, topAt: 175, up: 3, down: 3, reps: 10, top: true };
@@ -78,14 +89,27 @@
     ["phone left on the desk", { ...base, grip: "desk" }, (x) => x.reps.length === 0 && x.span == null && x.score === 0],
     ["no arm-up step, rigid grip (old flow)", { ...base, grip: "rigid", top: false }, (x) => x.reps.length === 10 && x.full === 10],
     ["no arm-up step, screen facing you (the bug)", { ...base, grip: "facing", top: false }, (x) => x.full === 0, true],
+    // whole arm or just the phone? (rotation radius from gyro + linear acceleration)
+    ["CHEAT: only the phone tilting in the hand", { ...base, grip: "rigid", radius: 0.05 }, (x) => x.reps.length === 0 && x.rejected === 10],
+    ["CHEAT: phone tilting, quick (1 s each way)", { ...base, grip: "odd", radius: 0.05, up: 1, down: 1 }, (x) => x.reps.length === 0 && x.rejected === 10],
+    ["CHEAT: phone tilting, very slow (6 s)", { ...base, grip: "rigid", radius: 0.05, up: 6, down: 6 }, (x) => x.rejected >= 8],
+    ["forearm only (elbow bends, 0.3 m)", { ...base, grip: "rigid", radius: 0.3 }, (x) => x.reps.length === 10 && x.rejected === 0],
+    ["whole arm, very slow (6 s each way)", { ...base, grip: "twist", up: 6, down: 6 }, (x) => x.reps.length === 10 && x.rejected === 0],
+    ["whole arm, screen facing you", { ...base, grip: "facing" }, (x) => x.reps.length === 10 && x.rejected === 0],
+    ["phone without gyro data (check skipped)", { ...base, grip: "rigid", radius: 0.05, noGyro: true }, (x) => x.reps.length === 10],
+    // live cues
+    ["'and down' said at the top of every full rep", { ...base, grip: "odd" }, (x) => x.downs === 10 && x.highers === 0],
+    ["'higher' said when stuck at 3/4 height", { ...base, grip: "rigid", peak: 120, hold: 2 }, (x) => x.highers === 10 && x.downs === 0],
   ];
-  log("scenario                                        | arm-up step        | reps | full | fast | good | score | peaks");
+  log("scenario                                        | arm-up step        | reps | ✗tilt| full | fast | good | score | arc (m)        | peaks | first cue");
   for (const [name, sc, ok, isBug] of SC) {
     const s = session({ seed: 7, ...sc });
-    const x = { reps: s.reps, span: s.span, score: s.score, full: s.reps.filter((q) => q.full).length,
+    const x = { reps: s.reps, span: s.span, score: s.score, full: s.reps.filter((q) => q.full).length, rejected: s.coach.rejected.length,
+      downs: s.cues.filter((c) => /^And down/.test(c)).length, highers: s.cues.filter((c) => /^Higher/.test(c)).length,
+      radii: [...s.reps, ...s.coach.rejected].map((q) => q.radius).filter((v) => v != null),
       fast: s.reps.filter((q) => q.fastUp || q.fastDown).length, good: s.reps.filter((q) => q.kind === "good").length };
     const top = sc.top ? (s.span == null ? `not found (${s.holdS.toFixed(1)}s)` : `${s.span.toFixed(0)}° in ${s.holdS.toFixed(1)}s`) : "skipped";
-    log(`${name.padEnd(47)} | ${top.padEnd(18)} | ${String(x.reps.length).padStart(4)} | ${String(x.full).padStart(4)} | ${String(x.fast).padStart(4)} | ${String(x.good).padStart(4)} | ${String(x.score).padStart(5)} | ${s.reps.slice(0, 4).map((q) => q.peak).join(",")} | ${s.reps[0] ? s.reps[0].cue : "-"}${isBug ? "   <- expected: shows the bug" : ""}`);
+    log(`${name.padEnd(47)} | ${top.padEnd(18)} | ${String(x.reps.length).padStart(4)} | ${String(x.rejected).padStart(4)} | ${String(x.full).padStart(4)} | ${String(x.fast).padStart(4)} | ${String(x.good).padStart(4)} | ${String(x.score).padStart(5)} | ${(x.radii.length ? Math.min(...x.radii).toFixed(2) + "-" + Math.max(...x.radii).toFixed(2) : "-").padEnd(14)} | ${s.reps.slice(0, 4).map((q) => q.peak).join(",")} | ${s.reps[0] ? s.reps[0].cue : "-"}${isBug ? "   <- expected: shows the bug" : ""}`);
     if (!ok(x)) fails.push(name);
   }
   log(fails.length ? "FAILS (" + fails.length + "):\n  " + fails.join("\n  ") : "ALL PASS");

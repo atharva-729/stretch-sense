@@ -10,8 +10,17 @@
 //
 //   angle = where the arm is between your own down (0°) and your own up (180°)
 //   speed = how fast that angle changes (°/s)
-// A rep is: rest -> up -> top -> down -> rest. Each rep gets one cue at the end, and "slower" can interrupt live.
+// A rep is: rest -> up -> top -> down -> rest. Each rep gets one cue at the end. Live cues: "and down, slowly" once
+// the arm is all the way up, "higher" if it stalls below the top, "slower" if it moves too fast.
 // Forward/back drift is not coached: gravity alone can't tell an arm out to the side from one out in front.
+//
+// Whole arm or just the phone? Tilting the phone in your hand at desk level turns it as much as a real reach. What
+// differs is the circle the phone travels on: about half a metre around the shoulder for an arm, a few centimetres for a
+// wrist. For a point turning at rate w (rad/s) with angular acceleration al, the acceleration you feel is
+// r * sqrt(w^4 + al^2), so the rotation rate (gyro) and the linear acceleration give the radius r of each rep.
+// A rep with r below ARM_MIN_R is "just the phone tilting" and isn't counted. On the trainer's real recordings whole-arm
+// moves come out at 0.3-0.6 m and a move with the phone held at the chest at 0.10-0.13 m. If the phone gives no gyro or
+// linear acceleration, or the rep didn't turn fast enough to tell, the rep counts (fail open).
 // Every threshold is in COACH below.
 (function (root) {
   "use strict";
@@ -41,6 +50,14 @@
     TOP_HOLD_S: 1.0,
     TIMING_MIN_SPAN: 110,  // if the phone turns less than this from arm-down to arm-up (e.g. held "screen facing you"),
                            // it hardly moves for part of the reach, so the speed can't be judged: speed isn't coached then
+    DOWN_DPS: 30,          // all the way up and slower than this (°/s) -> "and down, slowly" (once per rep)
+    STALL_S: 1.2,          // stopped above shoulder height but below the top for this long -> "higher" (once per rep)
+    STALL_DPS: 12,         // ..."stopped" = slower than this (°/s)
+    ARM_CHECK: true,       // reject reps where only the phone tilted (see the top of this file)
+    ARM_MIN_R: 0.18,       // m: rotation radius below this = the phone turned on the spot, not on the end of an arm
+    ARM_LP_S: 0.2,         // smoothing of gyro and linear acceleration for the radius (s)
+    ARM_MIN_W: 0.5,        // rad/s: only moments turning at least this fast are used for the radius...
+    ARM_MIN_S: 0.4,        // ...and at least this many seconds of them are needed, else the rep counts unchecked
   };
 
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -53,13 +70,16 @@
 
   const PRAISE = ["Good", "Nice and smooth", "That's it", "Lovely, keep going", "Good one"];
 
-  // opts: { targets: { peak, up, down } (optional), onCue(text, kind), onRep(rep), onState(state) }
+  // opts: { targets: { peak, up, down } (optional), onCue(text, kind), onRep(rep, n), onReject(rep, n) (only the phone
+  // tilted: not counted), onState(state), armCheck (false turns the whole-arm check off) }
   function Coach(opts = {}) {
     this.o = opts; this.C = Object.assign({}, COACH);
+    if (opts.armCheck === false) this.C.ARM_CHECK = false;
     if (opts.targets) { const t = opts.targets; if (t.peak) this.C.TARGET_PEAK = t.peak; if (t.up) this.C.TARGET_UP_S = t.up; if (t.down) this.C.TARGET_DOWN_S = t.down; }
     this.g = null; this.u0 = null; this.uTop = null; this.span = null; this.t = 0;
     this.phase = "rest"; this.angle = 0; this.speed = 0; this.counting = true; this.timingOK = true;
-    this.rep = null; this.reps = []; this.lastCueAt = -1e9; this.goodStreak = 0; this.calib = []; this.calibT = []; this.lastMoveAt = 0;
+    this.rep = null; this.reps = []; this.rejected = []; this.wf = null; this.af = null; this.lastCueAt = -1e9; this.goodStreak = 0; this.calib = []; this.calibT = []; this.lastMoveAt = 0;
+    this.baseTarget = this.C.TARGET_PEAK;
   }
   // While the person holds a position: collect raw gravity readings (with their time, for the "steady for 1 s" check)
   Coach.prototype.calibrate = function (g, tMs) {
@@ -101,6 +121,8 @@
     this.timingOK = span >= this.C.TIMING_MIN_SPAN;
     return span;
   };
+  // Forget the "arm up" position (to ask for it again)
+  Coach.prototype.clearTop = function () { this.uTop = null; this.span = null; this.timingOK = true; this.C.TARGET_PEAK = this.baseTarget; };
   // Reps only count after this. If the arm is still up (straight after the "arm up" step), the first rep starts
   // only once it has come back down.
   Coach.prototype.startCounting = function () {
@@ -123,13 +145,27 @@
     return this.uTop ? Math.min(300, (180 * ar) / this.span) : ar;
   };
 
-  // One motion sample: accelerationIncludingGravity [x,y,z] in m/s², time in ms
-  Coach.prototype.push = function (gRaw, tMs) {
+  // One motion sample: accelerationIncludingGravity [x,y,z] in m/s², time in ms, and when the phone has them:
+  // rotation rate [x,y,z] in °/s and linear acceleration (gravity removed) [x,y,z] in m/s², for the whole-arm check
+  Coach.prototype.push = function (gRaw, tMs, rot, lin) {
     const C = this.C, dt = this.t ? Math.max(0.001, (tMs - this.t) / 1000) : 0.016;
     this.t = tMs;
     if (!this.g) this.g = gRaw.slice();
     const k = 1 - Math.exp(-dt / C.LP_S);
     for (let i = 0; i < 3; i++) this.g[i] += k * (gRaw[i] - this.g[i]);
+    // whole-arm check: smoothed rotation rate (rad/s), its change (angular acceleration) and the linear acceleration
+    let armW = null, armS = null, armA = null;
+    const okv = (v) => v && v.length === 3 && v.every((x) => x != null && isFinite(x));
+    if (okv(rot) && okv(lin)) {
+      const w = rot.map((x) => x / DEG), ka = 1 - Math.exp(-dt / C.ARM_LP_S);
+      if (!this.wf) { this.wf = w.slice(); this.af = lin.slice(); }
+      else {
+        const prev = this.wf.slice();
+        for (let i = 0; i < 3; i++) { this.wf[i] += ka * (w[i] - this.wf[i]); this.af[i] += ka * (lin[i] - this.af[i]); }
+        armW = norm(this.wf); const al = norm([0, 1, 2].map((i) => (this.wf[i] - prev[i]) / dt));
+        armS = Math.sqrt(armW ** 4 + al * al); armA = norm(this.af);
+      }
+    }
     if (!this.u0) return;
     const u = unit(this.g);
     const a = this.armAngle(u);
@@ -142,12 +178,17 @@
       if (a < C.REST_DEG) { this.phase = "rest"; this.restAt = tMs; }
     } else if (this.phase === "rest") {
       if (a <= C.REST_DEG) this.restAt = tMs; // the way up is timed from here, the way down until the arm is back below REST_DEG
-      if (a > C.START_DEG) { this.phase = "up"; this.rep = { start: this.restAt || tMs, peak: a, peakAt: tMs, liveCued: false, trace: [] }; }
+      if (a > C.START_DEG) { this.phase = "up"; this.rep = { start: this.restAt || tMs, peak: a, peakAt: tMs, liveCued: false, trace: [], rn: 0, rd: 0, rt: 0 }; }
     } else if (this.phase === "up" || this.phase === "down") {
       const r = this.rep;
       r.trace.push([tMs, a]);
+      if (armW != null && armW >= C.ARM_MIN_W) { r.rn += armA * armS; r.rd += armS * armS; r.rt += dt; }
       if (this.phase === "up") {
         if (a > r.peak) { r.peak = a; r.peakAt = tMs; }
+        const top = a >= C.LOW_PEAK * C.TARGET_PEAK;
+        if (Math.abs(this.speed) < C.STALL_DPS && a >= C.HORIZONTAL_DEG && !top) { if (!r.stallAt) r.stallAt = tMs; } else r.stallAt = 0;
+        if (top && !r.saidDown && this.speed < C.DOWN_DPS) { r.saidDown = true; this.cue("And down, slowly", "info", true); }
+        else if (!top && !r.saidHigher && r.stallAt && tMs - r.stallAt > C.STALL_S * 1000) { r.saidHigher = true; this.cue("Higher, all the way up", "fix", true); }
         if (a < r.peak - C.TURN_DEG) this.phase = "down";
         else if (this.timingOK && this.speed > C.LIVE_FAST_DPS && this.cue("Slower", "fast")) r.liveCued = true;
       } else {
@@ -169,6 +210,13 @@
     const t1 = near.length ? near[0][0] : r.peakAt, t2 = near.length ? near[near.length - 1][0] : r.peakAt;
     r.upS = Math.max(0, (t1 - r.start) / 1000); r.downS = Math.max(0, (tMs - t2) / 1000);
     delete r.trace;
+    // whole arm, or just the phone tilting? (radius of the circle the phone moved on, see the top of this file)
+    r.radius = r.rt >= C.ARM_MIN_S && r.rd > 0 ? +(r.rn / r.rd).toFixed(2) : null;
+    if (C.ARM_CHECK && r.radius != null && r.radius < C.ARM_MIN_R) {
+      r.wristOnly = true; this.rejected.push(r); this.goodStreak = 0; this.lastCueAt = this.t;
+      if (this.o.onReject) this.o.onReject(r, this.rejected.length);
+      return;
+    }
     // what happened in this rep (used for the cue and for the plain-language summary)
     r.horizontal = r.peak >= C.HORIZONTAL_DEG;
     r.full = r.peak >= C.LOW_PEAK * C.TARGET_PEAK;

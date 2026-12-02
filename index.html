@@ -39,15 +39,15 @@
   <div id="phoneView">
     <h1>Seated stretch: overhead reach</h1>
     <div class="sub">Your phone coaches you through one stretch while you sit at your desk. It feels how your arm moves, so it can tell you when you're going too fast or not reaching high enough.</div>
-    <div class="hand">📱 Hold the phone firmly in your RIGHT hand, arm straight, the whole time. Don't put it on the desk. You don't need to look at the screen: the coach talks.</div>
+    <div class="hand">📱 Hold the phone firmly in your RIGHT hand, like an extension of your arm. <u>It must tilt with your arm</u>: arm up = the top of the phone points at the ceiling. Don't put it on the desk, and no need to look at the screen: the coach talks.</div>
 
     <div class="card">
       <div class="fig" id="guide"></div>
       <ol class="steps">
         <li><b>Sit tall</b> on your chair, feet flat. No need to stand up. Turn your volume up.</li>
-        <li><b>Phone in your right hand</b>, held firmly, wrist straight.</li>
+        <li><b>Phone in your right hand like an extension of your arm</b>, wrist straight: arm down, the top of the phone points at the floor; arm up, at the ceiling. Don't keep it upright to read it.</li>
         <li><b>Two quick holds</b> so the phone learns your arm: <b>arm down</b> by your side and still, then <b>arm straight up</b> and still. The coach tells you when.</li>
-        <li><b>Then 10 slow reaches:</b> out to the side and up (about 3 seconds), back down (about 3 seconds). The phone counts every rep out loud and tells you what to fix.</li>
+        <li><b>Then 10 slow reaches:</b> out to the side and up (about 3 seconds), and back down (about 3 seconds) when the coach says <i>down</i>. It counts every rep out loud and tells you what to fix.</li>
       </ol>
     </div>
 
@@ -55,6 +55,7 @@
       <div class="lbl">What you get</div>
       <div>✓ Real-time coaching: <i>too fast</i>, <i>too slow</i>, <i>not all the way up</i>, <i>not even shoulder height</i>.</div>
       <div>✓ A score out of 100 for how high you reached and how steady your speed was.</div>
+      <div>✓ Only real arm movement counts: tilting the phone in your hand at desk level doesn't.</div>
       <div>✓ A daily log on your phone, so you can build the habit.</div>
       <div class="note" style="margin-top:6px">No camera, no microphone: just the phone's motion sensors. Nothing leaves your phone.</div>
     </div>
@@ -85,7 +86,7 @@
       <table class="reps" id="logTable"></table>
     </div>
 
-    <div class="note" style="text-align:center; margin-top:14px"><a href="old-routine/">Full routine (six moves, rooms, leaderboard)</a> · v16</div>
+    <div class="note" style="text-align:center; margin-top:14px"><a href="old-routine/">Full routine (six moves, rooms, leaderboard)</a> · v17</div>
   </div>
 
   <!-- live coaching screen -->
@@ -96,6 +97,7 @@
     <div class="tracking" id="lTrack">This is you: the blue arm follows your phone · green dashes: reach this high</div>
     <div class="cue info" id="lCue"></div>
     <div class="pbar"><i id="lBar"></i></div>
+    <button id="skipIntro" class="primary hidden" style="margin-bottom:8px">Skip intro ⏭</button>
     <button id="stop">Stop</button>
   </div>
 
@@ -111,14 +113,14 @@
         <div class="url" id="url"></div>
       </div>
       <div>
-        <div class="hand" style="font-size:17px">📱 Phone held firmly in your RIGHT hand, arm straight, the whole time. Not on the desk.</div>
+        <div class="hand" style="font-size:17px">📱 Phone in your RIGHT hand like an extension of your arm: it must tilt with your arm (arm up = top of the phone points at the ceiling). Not on the desk.</div>
         <div class="card">
           <div class="fig" id="lapGuide" style="height:320px"></div>
           <ol class="steps">
             <li><b>Sit tall</b>, feet flat. No need to stand up. Volume up.</li>
-            <li><b>Phone in your right hand</b>, held firmly, wrist straight. No need to look at the screen.</li>
+            <li><b>Phone in your right hand like an extension of your arm</b>, wrist straight, so it tilts with your arm. No need to look at the screen.</li>
             <li><b>Two quick holds</b> when the coach asks: <b>arm down</b> and still, then <b>arm straight up</b> and still.</li>
-            <li><b>10 slow reaches</b>, out to the side and up (about 3 s), back down (about 3 s). The phone counts out loud and coaches you: <i>too fast</i>, <i>too slow</i>, <i>not all the way up</i>.</li>
+            <li><b>10 slow reaches</b>, out to the side and up (about 3 s), back down (about 3 s) when the coach says <i>down</i>. It counts out loud and coaches you: <i>too fast</i>, <i>too slow</i>, <i>higher</i>. Tilting just the phone doesn't count.</li>
           </ol>
         </div>
         <div class="note"><a href="old-routine/">Full routine with six moves, rooms and a leaderboard →</a></div>

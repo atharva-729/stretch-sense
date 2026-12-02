@@ -4,7 +4,7 @@
 <iframe id="f" style="width:420px;height:800px"></iframe>
 <script>
 // End-to-end run of the real page (index.html) in SIM mode: Enable -> Start -> explanation -> arm down -> arm up ->
-// 10 reps -> summary. ?grip=facing simulates the phone held "screen facing you".
+// 10 reps -> summary. ?grip=facing: phone held "screen facing you"; ?grip=wrist: only the phone tilting; &skip: press Skip intro.
 // Run: chrome --headless=new --allow-file-access-from-files --virtual-time-budget=400000 --dump-dom "tests/demo-smoke.html?grip=facing"
 (async () => {
   const grip = new URLSearchParams(location.search).get("grip") || "1";
@@ -14,6 +14,7 @@
   const d = f.contentDocument, $ = (id) => d.getElementById(id), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   $("enable").click(); await sleep(1500);
   $("start").click();
+  if (new URLSearchParams(location.search).has("skip")) { await sleep(1500); phases.push("   (pressed Skip intro; button was visible: " + !$("skipIntro").classList.contains("hidden") + ")"); $("skipIntro").click(); }
   const t0 = performance.now(); let last = "";
   while (performance.now() - t0 < 240000 && $("summary").classList.contains("hidden")) {
     const p = $("lPhase").textContent + " | " + $("lCue").textContent.slice(0, 60);
@@ -21,7 +22,7 @@
     await sleep(100);
   }
   const ok = !$("summary").classList.contains("hidden");
-  out.textContent = [`grip: ${grip}`, ...phases.filter((x, i) => i < 40), "",
+  out.textContent = [`grip: ${grip}`, ...phases.filter((x, i) => i < 16), "",
     ok ? `SUMMARY score ${$("sScore").textContent}\n${$("sHow").textContent}\n${$("sPlain").innerText}\n${$("sReps").innerText}` : "NO SUMMARY (timed out)"].join("\n");
 })();
 </script></body></html>

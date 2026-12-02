@@ -37,7 +37,7 @@
   }
 
   // ---------- sensors ----------
-  const listeners = [];   // live sample callbacks (the seated demo's coach): fn(gravityReading[3], rotationRate[3] | null, tMs)
+  const listeners = [];   // live sample callbacks (the seated demo's coach): fn(gravityReading[3], rotationRate[3] °/s | null, tMs, linearAcc[3] | null)
   const onSample = (fn) => { listeners.push(fn); return () => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); }; };
   // start/stop recording raw rows outside the overlay recorder (the demo records while it coaches)
   const startCapture = () => { buf = []; };
@@ -60,7 +60,7 @@
     const a = e.acceleration, r = e.rotationRate;
     evCount++; lastG = [g.x, g.y, g.z];
     hasLin = !!(a && a.x != null); hasRot = !!(r && r.alpha != null);
-    for (const fn of listeners) { try { fn([g.x, g.y, g.z], r ? [r.beta, r.gamma, r.alpha] : null, performance.now()); } catch (err) { console.error(err); } }
+    for (const fn of listeners) { try { fn([g.x, g.y, g.z], r ? [r.beta, r.gamma, r.alpha] : null, performance.now(), a && a.x != null ? [a.x, a.y, a.z] : null); } catch (err) { console.error(err); } }
     if (!buf) return;
     const R3 = (v) => (v == null ? null : Math.round(v * 1000) / 1000);
     buf.push([Math.round(performance.now() * 10) / 10, R3(g.x), R3(g.y), R3(g.z),
