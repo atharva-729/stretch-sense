@@ -36,10 +36,23 @@
   .hero { min-height:calc(100vh - 32px); min-height:calc(100svh - 32px); display:flex; flex-direction:column; gap:10px; justify-content:center;
           background:radial-gradient(120% 60% at 50% 0%, rgba(90,168,255,.18), transparent 70%); margin:-16px -16px 0; padding:16px; }
   .pill { align-self:center; font-size:12px; font-weight:700; color:var(--ok); background:rgba(61,214,163,.12); border:1px solid rgba(61,214,163,.35); padding:4px 12px; border-radius:99px; }
-  .title { text-align:center; font-size:34px; font-weight:900; letter-spacing:-.5px; margin:0; line-height:1.05;
+  .title { text-align:center; font-size:30px; font-weight:900; letter-spacing:-.5px; margin:0; line-height:1.05;
            background:linear-gradient(90deg, #5aa8ff, #3dd6a3 55%, #ffc23d); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  .heroFig { height:min(170px, 24vh); height:min(170px, 24svh); margin:0 auto; }
-  .heroFig > canvas { background:linear-gradient(180deg, #1c2233, #15171f); box-shadow:0 0 0 1px #2a2d38; }
+  /* how to hold the phone: the one thing people must get */
+  .grip { border:2px solid var(--warn); border-radius:18px; padding:10px 10px 12px; background:rgba(255,194,61,.07); box-shadow:0 0 24px rgba(255,194,61,.12); }
+  .gripHead { text-align:center; font-weight:900; font-size:15px; letter-spacing:.6px; color:var(--warn); margin-bottom:8px; }
+  .gripRow { display:flex; gap:8px; }
+  .gripCell { flex:1; min-width:0; border-radius:12px; padding:4px 4px 6px; text-align:center; border:2px solid; }
+  .gripCell.ok { border-color:var(--ok); background:rgba(61,214,163,.08); } .gripCell.no { border-color:var(--stop); background:rgba(255,90,106,.07); }
+  .gripCell canvas { width:100%; max-height:min(130px, 19vh); max-height:min(130px, 19svh); aspect-ratio:1; display:block; margin:0 auto; }
+  .gripTag { font-weight:900; font-size:15px; margin-top:2px; } .gripCell.ok .gripTag { color:var(--ok); } .gripCell.no .gripTag { color:var(--stop); }
+  .grip.lap .gripCell canvas { max-height:190px; } .grip.lap .gripRule { font-size:24px; } .grip.lap .gripHead { font-size:18px; }
+  .gripSub { font-size:11.5px; color:var(--dim); }
+  .gripRule { text-align:center; font-size:19px; font-weight:800; line-height:1.25; margin-top:10px; }
+  .gripRule mark { background:var(--warn); color:#14151a; padding:0 5px; border-radius:5px; }
+  .chips2 { display:flex; gap:8px; } .chips2 span { flex:1; text-align:center; font-size:13.5px; font-weight:700; padding:9px 6px; border-radius:12px; border:1px solid; }
+  .chips2 .c2 { background:rgba(90,168,255,.10); border-color:rgba(90,168,255,.35); color:#8ec5ff; }
+  .chips2 .c3 { background:rgba(61,214,163,.09); border-color:rgba(61,214,163,.35); color:#6fe6bd; }
   ul.chips { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:7px; }
   ul.chips li { display:flex; align-items:center; gap:12px; padding:8px 12px; border-radius:14px; border:1px solid; }
   ul.chips .ico { font-size:24px; width:32px; text-align:center; }
@@ -67,14 +80,17 @@
   <div id="phoneView">
     <!-- first screen: everything needed to start, no scrolling -->
     <section class="hero">
-      <div class="pill">🪑 2-minute desk stretch</div>
       <h1 class="title">Reach for the sky</h1>
-      <div class="fig heroFig" id="guide"></div>
-      <ul class="chips">
-        <li class="c1"><span class="ico">📱</span><div><b>Phone in your right hand</b><small>it tilts with your arm</small></div></li>
-        <li class="c2"><span class="ico">🔊</span><div><b>Volume up</b><small>the coach talks you through it</small></div></li>
-        <li class="c3"><span class="ico">🙆</span><div><b>10 slow reaches</b><small>sitting down · no reading needed</small></div></li>
-      </ul>
+      <div class="pill">🪑 2-minute desk stretch · your phone is the coach</div>
+      <div class="grip">
+        <div class="gripHead">📱 RIGHT HAND · HOLD IT LIKE THIS</div>
+        <div class="gripRow">
+          <div class="gripCell ok"><canvas class="gripCv" data-good="1"></canvas><div class="gripTag">✓ LIKE THIS</div><div class="gripSub">phone tilts with your arm</div></div>
+          <div class="gripCell no"><canvas class="gripCv" data-good="0"></canvas><div class="gripTag">✗ NOT LIKE THIS</div><div class="gripSub">phone stays upright</div></div>
+        </div>
+        <div class="gripRule">The <mark>top of the phone</mark> points where your <mark>fingers</mark> point</div>
+      </div>
+      <div class="chips2"><span class="c2">🔊 Volume up</span><span class="c3">🙆 10 slow reaches</span></div>
       <div id="intro">
         <button id="enable" class="go">▶&nbsp; Let's go</button>
         <div class="tiny">Allow motion access when asked</div>
@@ -140,13 +156,13 @@
 
       <div class="small" id="sensorInfo" style="margin-top:8px"></div>
       <div class="small" id="refInfo" style="margin-top:4px"></div>
-      <div class="note" style="text-align:center; margin-top:14px"><a href="old-routine/">Full routine (six moves, rooms, leaderboard)</a> · v18</div>
+      <div class="note" style="text-align:center; margin-top:14px"><a href="old-routine/">Full routine (six moves, rooms, leaderboard)</a> · v19</div>
     </section>
   </div>
 
   <!-- live coaching screen -->
   <div id="live" class="hidden">
-    <div class="hand" style="margin:0 0 8px">📱 Phone in your RIGHT hand</div>
+    <div class="hand" style="margin:0 0 8px">📱 Top of the phone points where your fingers point</div>
     <div class="liveTop"><div class="bigcount" id="lCount">0<small> / 10</small></div><div class="phase" id="lPhase"></div></div>
     <canvas id="liveFig"></canvas>
     <div class="tracking" id="lTrack">This is you: the blue arm follows your phone · green dashes: reach this high</div>
@@ -168,7 +184,14 @@
         <div class="url" id="url"></div>
       </div>
       <div>
-        <div class="hand" style="font-size:17px">📱 Phone in your RIGHT hand like an extension of your arm: it must tilt with your arm (arm up = top of the phone points at the ceiling). Not on the desk.</div>
+        <div class="grip lap">
+          <div class="gripHead">📱 RIGHT HAND · HOLD IT LIKE THIS</div>
+          <div class="gripRow">
+            <div class="gripCell ok"><canvas class="gripCv" data-good="1"></canvas><div class="gripTag">✓ LIKE THIS</div><div class="gripSub">phone tilts with your arm</div></div>
+            <div class="gripCell no"><canvas class="gripCv" data-good="0"></canvas><div class="gripTag">✗ NOT LIKE THIS</div><div class="gripSub">phone stays upright</div></div>
+          </div>
+          <div class="gripRule">The <mark>top of the phone</mark> points where your <mark>fingers</mark> point</div>
+        </div>
         <div class="card">
           <div class="fig" id="lapGuide" style="height:320px"></div>
           <ol class="steps">

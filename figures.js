@@ -120,6 +120,8 @@
   // Front view, mirror view (copy what you see): the phone arm is on the RIGHT of the screen and holds a phone.
   // angle: 0 = arm resting down by the side, 90 = out to the side at shoulder height, 180 = straight up.
   // opts.target: draw a faint dashed arm at the target angle; opts.label: show "phone in RIGHT hand".
+  // How the phone is held: opts.upright = the WRONG way (phone stays upright whatever the arm does); opts.markTop = the
+  // top end of the phone in yellow; opts.ray = a dashed arrow showing where the top of the phone points; opts.bigPhone.
   function drawSeated(g, W, H, angle, opts = {}) {
     g.clearRect(0, 0, W, H);
     const sc = Math.min(W / 200, H / 225), cx = W / 2, cy = H * 0.55;
@@ -143,8 +145,20 @@
     line([shR, el, hand], accent, 6);
     g.fillStyle = ink; g.beginPath(); g.arc(X(head), Y(head), 11 * sc, 0, 7); g.fill();
     // the phone, held in the right hand
-    g.save(); g.translate(X(hand), Y(hand)); g.rotate(-(angle * Math.PI) / 180 + Math.PI);
-    g.fillStyle = accent; g.fillRect(-6 * sc, -11 * sc, 12 * sc, 22 * sc); g.fillStyle = "#14151a"; g.fillRect(-4 * sc, -8 * sc, 8 * sc, 15 * sc); g.restore();
+    // held right, the top of the phone points along the arm (where the fingers point); held upright it never turns
+    const k = opts.bigPhone ? 1.6 : 1, rot = opts.upright ? 0 : -(Math.max(0, Math.min(185, angle)) * Math.PI) / 180 + Math.PI;
+    g.save(); g.translate(X(hand), Y(hand)); g.rotate(rot);
+    g.fillStyle = opts.upright ? "#ff5a6a" : accent; g.fillRect(-6 * k * sc, -11 * k * sc, 12 * k * sc, 22 * k * sc);
+    g.fillStyle = "#14151a"; g.fillRect(-4 * k * sc, -8 * k * sc, 8 * k * sc, 15 * k * sc);
+    if (opts.markTop) { g.fillStyle = "#ffc23d"; g.fillRect(-6 * k * sc, -11 * k * sc, 12 * k * sc, 4 * k * sc); }
+    g.restore();
+    if (opts.ray) { // dashed arrow out of the top of the phone
+      const d = [Math.sin(rot), -Math.cos(rot)], h = [X(hand), Y(hand)], a0 = 13 * k * sc, L = 30 * sc;
+      const p1 = [h[0] + d[0] * a0, h[1] + d[1] * a0], p2 = [h[0] + d[0] * (a0 + L), h[1] + d[1] * (a0 + L)];
+      g.strokeStyle = "#ffc23d"; g.lineWidth = 2.5 * sc; g.setLineDash([4 * sc, 4 * sc]); g.beginPath(); g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke(); g.setLineDash([]);
+      const n = [-d[1], d[0]], s5 = 6 * sc; g.fillStyle = "#ffc23d"; g.beginPath(); g.moveTo(p2[0] + d[0] * s5, p2[1] + d[1] * s5);
+      g.lineTo(p2[0] + n[0] * s5, p2[1] + n[1] * s5); g.lineTo(p2[0] - n[0] * s5, p2[1] - n[1] * s5); g.closePath(); g.fill();
+    }
     if (opts.label) {
       g.font = `600 ${Math.round(12 * sc)}px -apple-system, system-ui, sans-serif`; g.fillStyle = "#ffc23d"; g.textAlign = "center";
       g.fillText("phone in your RIGHT hand", cx, Y([0, 70]));
@@ -157,7 +171,7 @@
     const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const t0 = performance.now(); let raf = 0, alive = true;
     const curve = (t) => { const T = t % 7.4; if (T < 0.8) return 0; if (T < 3.8) return 170 * ease((T - 0.8) / 6); if (T < 4.4) return 170; return 170 * ease(0.5 + (T - 4.4) / 6); };
-    const tick = () => { if (!alive) return; drawSeated(g, W, H, curve((performance.now() - t0) / 1000), { label: true, ...opts }); raf = requestAnimationFrame(tick); };
+    const tick = () => { if (!alive) return; drawSeated(g, W, H, curve((performance.now() - t0) / 1000), { label: true, markTop: true, ray: true, ...opts }); raf = requestAnimationFrame(tick); };
     tick();
     return () => { alive = false; cancelAnimationFrame(raf); };
   }
@@ -166,8 +180,10 @@
     const dpr = root.devicePixelRatio || 1, W = canvas.clientWidth || 220, H = canvas.clientHeight || 220;
     canvas.width = W * dpr; canvas.height = H * dpr;
     const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    return (angle, target) => drawSeated(g, W, H, angle, { target, label: false });
+    return (angle, target) => drawSeated(g, W, H, angle, { target, label: false, markTop: true });
   }
+  // How to hold the phone, animated: good = the phone tilts with the arm (✓), else it stays upright (✗)
+  const gripDemo = (canvas, good) => playSeated(canvas, { label: false, bigPhone: true, upright: !good });
 
-  root.StickFigure = { play, draw, guide, PERIOD, VIDEO, drawSeated, playSeated, liveSeated };
+  root.StickFigure = { play, draw, guide, PERIOD, VIDEO, drawSeated, playSeated, liveSeated, gripDemo };
 })(typeof window !== "undefined" ? window : globalThis);

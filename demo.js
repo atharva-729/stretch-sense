@@ -18,11 +18,12 @@
     $("url").textContent = url;
     try { const q = qrcode(0, "M"); q.addData(url); q.make(); $("qr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch {}
     StickFigure.guide($("lapGuide"), "seated_reach");
+    for (const c of document.querySelectorAll("#laptopView .gripCv")) StickFigure.gripDemo(c, c.dataset.good === "1");
     return;
   }
 
   // ---------------- phone ----------------
-  StickFigure.guide($("guide"), "seated_reach");
+  for (const c of document.querySelectorAll("#phoneView .gripCv")) StickFigure.gripDemo(c, c.dataset.good === "1"); // how to hold the phone
   let targets = null;
   U.loadRepoRefs().then((r) => {
     const recs = U.store.load(), ids = new Set();
