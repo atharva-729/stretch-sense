@@ -1,0 +1,11 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>phone frames</title>
+<style>body{margin:0;background:#444;display:flex;gap:16px;padding:16px;align-items:flex-start;font:12px system-ui;color:#ddd} iframe{border:0;background:#000} div{display:flex;flex-direction:column;gap:4px}</style></head>
+<body>
+<!-- The phone page at real phone sizes, for screenshots: iPhone SE (Safari, 375x553), a mid phone (390x664), and the second screen.
+     Run: chrome --headless=new --allow-file-access-from-files --window-size=1250,720 --screenshot tests/phone-frames.html -->
+<div>iPhone SE 375×553<iframe src="../index.html?phone" width="375" height="553"></iframe></div>
+<div>second screen<iframe class="s2" data-y="0" src="../index.html?phone" width="390" height="664"></iframe></div>
+<div>second screen, further down<iframe class="s2" data-y="600" src="../index.html?phone" width="390" height="664"></iframe></div>
+<script>for (const f of document.querySelectorAll(".s2")) f.onload = () => setTimeout(() => { const w = f.contentWindow; w.scrollTo(0, w.document.getElementById("how").offsetTop + +f.dataset.y); }, 300);</script>
+</body></html>

@@ -1,0 +1,15 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>layout probe</title></head>
+<body style="margin:0"><pre id="out">running…</pre>
+<iframe id="f" style="width:375px;height:553px;border:0"></iframe>
+<script>
+// Finds elements wider than a phone screen on the phone view. Run: chrome --headless=new --allow-file-access-from-files --dump-dom tests/layout-probe.html
+(async () => {
+  const f = document.getElementById("f"); f.src = "../index.html?phone";
+  await new Promise((r) => (f.onload = r)); await new Promise((r) => setTimeout(r, 500));
+  const d = f.contentDocument, W = d.documentElement.clientWidth, lines = [`viewport ${W}, scrollWidth ${d.documentElement.scrollWidth}`];
+  for (const el of d.querySelectorAll("#phoneView *")) { const r = el.getBoundingClientRect(); if (r.width && r.right > W + 1) lines.push(`${el.tagName}.${el.className}#${el.id} right=${r.right.toFixed(0)} w=${r.width.toFixed(0)}`); }
+  const b = d.getElementById("enable").getBoundingClientRect(); lines.push(`start button bottom=${b.bottom.toFixed(0)} (screen height 553)`);
+  document.getElementById("out").textContent = lines.slice(0, 15).join("\n");
+})();
+</script></body></html>
