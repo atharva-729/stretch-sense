@@ -6,7 +6,7 @@
   const RAD = Math.PI / 180;
   const ease = (p) => (1 - Math.cos(2 * Math.PI * p)) / 2;          // 0 -> 1 -> 0 over one cycle
   const swing = (p) => Math.sin(2 * Math.PI * p);                   // 0 -> 1 -> 0 -> -1 -> 0
-  const PERIOD = { overhead_reach: 4, shoulder_roll_chest: 2, torso_twist: 3, side_bend: 4, arm_circles: 1.6, stand_up: 4 };
+  const PERIOD = { overhead_reach: 4, elbow_circles: 2.5, torso_twist: 3, side_bend: 4, arm_circles: 1.6, stand_up: 4 };
 
   // Front-view pose. Units: torso is 50 long. Angles of arms are from straight down, positive = outwards/up.
   // Returns points to draw.
@@ -28,7 +28,7 @@
   function pose(move, p) {
     switch (move) {
       case "overhead_reach": { const a = 8 + 167 * ease(p); return frontPose({ armR: a, elbowR: a > 60 ? 0 : 6 }); }
-      case "shoulder_roll_chest": {
+      case "elbow_circles": {
         const th = 2 * Math.PI * p;
         return { ...frontPose({ shoulderDx: 0, shoulderDy: -4 * Math.sin(th), width: 1 + 0.06 * Math.cos(th), handR: [10, -40 - 4 * Math.sin(th)] }), roll: th };
       }
@@ -96,7 +96,7 @@
   }
 
   // Real stock video for the moves that a 2D figure can't show well (Pexels, see CREDITS.md). Others use the figure.
-  const VIDEO = { overhead_reach: "media/moves/overhead_reach.mp4", shoulder_roll_chest: "media/moves/shoulder_roll_chest.mp4",
+  const VIDEO = { overhead_reach: "media/moves/overhead_reach.mp4", elbow_circles: "media/moves/elbow_circles.mp4",
     side_bend: "media/moves/side_bend.mp4", arm_circles: "media/moves/arm_circles.mp4" };
   // Show the guide for a move inside a box (a div): looping silent video, or the stick figure. Returns a stop function.
   function guide(box, move) {

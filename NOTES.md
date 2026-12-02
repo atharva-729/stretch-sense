@@ -47,3 +47,9 @@ The person building the lab isn't a fitness expert, so the references are record
 - The phone sends only small JSON: live progress, totals (name, seconds, average score, points, routines) and the trainer's reference *summary* for a move (the cycles and numbers the scorer needs, about 20 KB). Raw motion never leaves the phone.
 - The leaderboard is calculated on each phone, from that phone's routines in that room, and sent retained. The laptop caches it in localStorage under the room code.
 - Tested end to end over the real HiveMQ broker with a laptop page, a trainer phone and two player phones (SIM motion). Settings and takes reached the players, and the board ranked 2 routines above 1 at equal quality.
+
+## Elbow circles replace shoulder rolls (v11)
+
+- The shoulder roll the routine needs is really **elbow circles**: fingertips on your shoulders, elbows drawing big circles, phone in the right hand. `shoulder_roll_chest` was replaced by `elbow_circles` (tilt signal, expected about 60° per circle, about 2.5 s per circle until a trainer records it).
+- The old `shoulder_roll_chest` takes in `references/trainer-1.json` no longer match any move, so they're ignored. **Elbow circles has no trainer takes yet.** Until the trainer records it (Trainer QR → Elbow circles × 3), it's scored on range and rhythm against those expected values only.
+- Guide videos were relabelled: the both-arms clip is now **arm circles**, overhead reach briefly used a GIF from a commercial fitness app (not licensed for reuse), replaced the same day by a Pexels clip of the same motion, and elbow circles uses a new Pexels clip (see `CREDITS.md`).

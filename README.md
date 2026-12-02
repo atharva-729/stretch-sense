@@ -23,7 +23,7 @@ The same address looks different on a laptop and on a phone. The laptop has no m
 
 Rooms use a free public message relay (HiveMQ, the same approach as desk-band). There's no server of our own. What goes through it: names, scores and the trainer's reference summaries, never raw motion. Use first names or nicknames.
 
-The version label at the bottom of the page (currently **v10**) shows which version you have. Old links (`lab.html`, `trainer.html`, `routine.html`) open the matching phone tab.
+The version label at the bottom of the page (currently **v12**) shows which version you have. Old links (`lab.html`, `trainer.html`, `routine.html`) open the matching phone tab.
 
 ## How to use it
 
@@ -60,12 +60,12 @@ The app records each stretch from the phone's motion sensors, shows what the sig
 
 ## Moves
 
-The default grip is the phone in the **right hand, screen facing you, held like you're reading it**. A move that needs a different grip gets its own id (e.g. `shoulder_roll_chest`).
+The default grip is the phone in the **right hand, screen facing you, held like you're reading it**. A move that needs a different grip says so in its grip text.
 
 | id | Move | Phone | Main signal |
 |---|---|---|---|
 | `overhead_reach` | Arm from your side to overhead and back, slowly | Right hand | tilt |
-| `shoulder_roll_chest` | Shoulder rolls | Flat on the right side of your chest | tilt |
+| `elbow_circles` | Fingertips on your shoulders, draw big circles with your elbows | Right hand (on your right shoulder) | tilt |
 | `torso_twist` | Twist left and right | Both hands, at chest | twist |
 | `side_bend` | Bend left and right | Right arm overhead | tilt |
 | `arm_circles` | Big arm circles | Right hand, arm straight | tilt |
@@ -95,7 +95,7 @@ All weights and thresholds are in `CONFIG` at the top of [`stretch-core.js`](str
 |---|---|
 | `index.html` + `app.js` | The whole app on one page. Phone: Routine, Try a move, Trainer and Data tabs |
 | `laptop.js` | The laptop screen: Room tab (join QR, stick figures) and Trainer tab (trainer QR, settings, live progress, leaderboard) |
-| `figures.js` | Move guides: stock videos for overhead reach, shoulder roll, side bend and arm circles (`media/moves/`, see `CREDITS.md`); stick figures drawn in code for torso twist and stand up |
+| `figures.js` | Move guides: short videos for overhead reach, elbow circles, side bend and arm circles (`media/moves/`, see `CREDITS.md`); stick figures drawn in code for torso twist and stand up |
 | `room.js`, `relay.js` | Rooms over a public MQTT relay (relay copied from desk-band, plus retained messages) |
 | `lab.html`, `trainer.html`, `routine.html` | Redirects to the matching tab (old links and QR codes keep working) |
 | `ui.js` | Shared helpers: sensors, countdown recorder, beeps, plots, storage, export |

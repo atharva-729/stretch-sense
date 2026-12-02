@@ -51,8 +51,8 @@
   const MOVES = [
     { id: "overhead_reach", name: "Overhead reach", grip: "Right hand", how: "Arm from your side to overhead and back, slowly",
       signal: "tilt", minPeriod: 1.5, startsLow: true, expect: { range: 150, period: 4 } },
-    { id: "shoulder_roll_chest", name: "Shoulder roll (phone on chest)", grip: "Phone pressed flat to the right side of your chest", how: "Roll your shoulders, about 1 roll per 2 s",
-      signal: "tilt", minPeriod: 0.8, expect: { range: 10, period: 2 } },
+    { id: "elbow_circles", name: "Elbow circles", grip: "Phone in your right hand, fingertips on your shoulders", how: "Fingertips on your shoulders: draw big slow circles with your elbows",
+      signal: "tilt", minPeriod: 0.8, expect: { range: 60, period: 2.5 } },
     { id: "torso_twist", name: "Torso twist", grip: "Both hands, phone at chest", how: "Twist left and right",
       signal: "twist", minPeriod: 1.0, expect: { range: 70, period: 3 } },
     { id: "side_bend", name: "Side bend", grip: "Right arm overhead holding the phone", how: "Bend to the left and right",

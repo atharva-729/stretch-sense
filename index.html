@@ -21,7 +21,7 @@
   /* move guides: a looping video or a stick figure inside a fixed-height box */
   .fig { height:230px; display:flex; justify-content:center; margin:6px auto; }
   .fig > video, .fig > canvas { height:100%; display:block; border-radius:12px; background:#181a21; }
-  .fig > canvas { aspect-ratio:1; }
+  .fig > canvas { aspect-ratio:1; } .fig > video { max-width:100%; object-fit:contain; }
   #ovFig { height:240px; }
   #ovFig:not(.hidden) ~ .count { font-size:72px; margin:6px 0; }
   .roomline { font-size:12px; padding:6px 10px; border-radius:10px; background:var(--panel); border:1px solid var(--line); margin:6px 0; }
@@ -39,7 +39,7 @@
   .url { font-size:12px; color:var(--dim); word-break:break-all; text-align:center; user-select:text; }
   .figs { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; }
   .figs .card { text-align:center; margin:0; }
-  .lfig { height:250px; display:flex; justify-content:center; } .lfig > video, .lfig > canvas { height:100%; display:block; border-radius:10px; } .lfig > canvas { aspect-ratio:1; }
+  .lfig { height:250px; display:flex; justify-content:center; } .lfig > video, .lfig > canvas { height:100%; display:block; border-radius:10px; } .lfig > canvas { aspect-ratio:1; } .lfig > video { max-width:100%; object-fit:contain; }
   .figs b { display:block; margin-top:4px; } .figs .small { min-height:32px; }
   table.board { font-size:15px; } table.board th { color:var(--dim); font-weight:500; text-align:left; padding:6px 4px; font-size:12px; }
   table.board td { padding:7px 4px; text-align:left; border-top:1px solid var(--line); } table.board td.n { text-align:right; font-variant-numeric:tabular-nums; }
@@ -243,7 +243,7 @@
     </section>
   </div>
 
-  <div class="small" style="text-align:center; margin-top:14px">v10 · move videos · <span style="opacity:.7">move videos by Maksim Goncharenok on Pexels</span></div>
+  <div class="small" style="text-align:center; margin-top:14px">v12 · move videos · <span style="opacity:.7">move videos: Maksim Goncharenok and Kampus Production on Pexels</span></div>
 
   <div id="overlay" class="overlay hidden">
     <div class="small" id="ovTop" style="text-align:center"></div>

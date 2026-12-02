@@ -9,7 +9,7 @@ Source: `tests/refs-report.html`. Each take is scored against the trainer's **ot
 | move | takes | reps per take | range per take | take vs other take (score) | verdict |
 |---|---|---|---|---|---|
 | overhead_reach | 2 | 2, 2 | 166°, 160° | 97, 97 | consistent |
-| shoulder_roll_chest | 2 | 7, 6 | 78°, 85° | 93, 91 | consistent |
+| shoulder_roll_chest (dropped in v11) | 2 | 7, 6 | 78°, 85° | 93, 91 | consistent, but the move was replaced by elbow circles |
 | torso_twist | 2 | 2, 2 | 290°, 297° (integrated gyro) | 100, 100 | consistent |
 | side_bend | 2 | 2, 2 | 232°, 158° | 100, 95 | consistent in rhythm and shape; take 1 bends much deeper to one side |
 | arm_circles | 2 | 5, 5 | 108°, 70° | 98, 93 | consistent |
@@ -24,7 +24,7 @@ Source: `tests/refs-report.html`. Each take is scored against the trainer's **ot
 | Move | Detectable? | Signal that works | For the group game? | Evidence |
 |---|---|---|---|---|
 | `overhead_reach` | expected: **yes** | tilt (a ~150° gravity sweep) | expected: yes | TODO |
-| `shoulder_roll_chest` | expected: weak to yes | tilt plus rotation | TODO | TODO |
+| `elbow_circles` | expected: **yes** (the phone at the shoulder tilts in a big cone) | tilt | TODO | no trainer takes yet |
 | `torso_twist` | expected: **yes** | twist (rotation rate about the vertical; gravity barely moves) | expected: yes | TODO |
 | `side_bend` | expected: **yes** | tilt (roll) | expected: yes | TODO |
 | `arm_circles` | expected: **yes** | tilt (gravity goes all the way round) | expected: yes | TODO |
@@ -48,7 +48,7 @@ Source: `tests/test.html`, with 4 synthetic references per move and one syntheti
 | move | good | half_range | too_fast | shake | still | reps (expected) |
 |---|---|---|---|---|---|---|
 | overhead_reach | 98 | 72 | 69 | 10 | 0 | 2 (~2) |
-| shoulder_roll_chest | 99 | 88 | 73 | 41 | 0 | 5 (~5) |
+| elbow_circles | 99 | 79 | 65 | 42 | 0 | 3 (~4) |
 | torso_twist | 100 | 87 | 71 | 45 | 0 | 3 (~3) |
 | side_bend | 99 | 84 | 72 | 26 | 0 | 2 (~3) |
 | arm_circles | 100 | 56 | 26 | 18 | 0 | 6 (~6) |

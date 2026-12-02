@@ -19,7 +19,7 @@
     switch (move) {
       case "overhead_reach": return { g0: [0, 9.81, 0], rots: [[X, (t) => (A / 2) * (1 - Math.cos(w * t))]] };
       case "shoulder_roll_hand": return { g0: [0, 9.81, 0], rots: [[X, (t) => (A / 2) * Math.sin(w * t)], [Z, (t) => (A / 2) * Math.cos(w * t)]] };
-      case "shoulder_roll_chest": return { g0: [0, 9.81, 0], rots: [[Z, (t) => (A / 2) * Math.sin(w * t)], [X, (t) => (A / 4) * (1 - Math.cos(w * t))]] };
+      case "elbow_circles": return { g0: [0, 6.9, 6.9], rots: [[X, (t) => (A / 2) * Math.sin(w * t)], [Z, (t) => (A / 2) * Math.cos(w * t)]] }; // phone at the shoulder tilts in a cone
       case "torso_twist": return { g0: [0, 6.9, 6.9], rots: [[[0, Math.SQRT1_2, Math.SQRT1_2], (t) => (A / 2) * Math.sin(w * t)]] };
       case "side_bend": return { g0: [0, 9.81, 0], rots: [[Z, (t) => (A / 2) * Math.sin(w * t)]] };
       case "arm_circles": return A >= 300 ? { g0: [0, 9.81, 0], rots: [[X, (t) => (360 * t) / P]] }
@@ -27,7 +27,7 @@
       case "stand_up": return { g0: [0, 9.81, 0], rots: [[X, (t) => 5 * Math.sin(w * t)]], bump: A / 100 };
     }
   }
-  const BASE = { overhead_reach: [160, 4.5], shoulder_roll_hand: [16, 2], shoulder_roll_chest: [12, 2], torso_twist: [80, 3],
+  const BASE = { overhead_reach: [160, 4.5], shoulder_roll_hand: [16, 2], elbow_circles: [60, 2.5], torso_twist: [80, 3],
     side_bend: [55, 4], arm_circles: [360, 1.6], stand_up: [100, 4] };
 
   // -> recording with raw ~60 Hz rows, in the lab's format
