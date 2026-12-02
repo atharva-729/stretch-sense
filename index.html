@@ -19,6 +19,7 @@
   .bigcount { font-size:84px; font-weight:800; line-height:1; text-align:center; }
   .phase { text-align:center; color:var(--dim); font-size:15px; margin-top:2px; }
   .cue { text-align:center; font-size:24px; font-weight:800; min-height:64px; margin:10px 0 4px; line-height:1.25; }
+  .cue.explain { font-size:17px; font-weight:600; text-align:left; } .cue.explain div { margin:6px 0; }
   .cue.fix { color:var(--warn); } .cue.fast, .cue.drift { color:var(--blow); } .cue.good { color:var(--ok); } .cue.info { color:var(--ink); }
   .meter { height:16px; border-radius:8px; position:relative; }
   .meter i { background:var(--accent); }
@@ -52,7 +53,7 @@
 
     <div id="intro" class="card">
       <button id="enable" class="primary">Enable sensors</button>
-      <div class="small" style="margin-top:8px">Allow motion access when asked. Turn your volume up: the coach talks.</div>
+      <div class="small" style="margin-top:8px">Allow motion access when asked. <b>Turn your volume up</b> (and on iPhone, flip the silent switch off): the coach talks.</div>
       <div id="introWarn" class="small bad" style="margin-top:8px"></div>
     </div>
     <div id="ready" class="card hidden">
@@ -71,7 +72,7 @@
     </div>
 
     <div class="note" style="text-align:center; margin-top:14px">
-      <a href="old-routine/">Full routine (six moves, rooms, leaderboard)</a> · v13 · video: Maksim Goncharenok on Pexels
+      <a href="old-routine/">Full routine (six moves, rooms, leaderboard)</a> · v14 · video: Maksim Goncharenok on Pexels
     </div>
   </div>
 

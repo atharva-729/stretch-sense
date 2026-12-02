@@ -85,6 +85,7 @@
   if (!window.isSecureContext && !U.SIM) $("introWarn").textContent = "This page isn't on HTTPS: motion sensors will be blocked. Use the GitHub Pages address.";
   if (U.SIM) $("enable").textContent = "Start (SIM mode, synthetic motion)";
   $("enable").addEventListener("click", async () => {
+    U.unlockSpeech(); // in the tap itself, before any await (iPhone)
     const r = await U.enableSensors();
     if (!r.ok) { $("introWarn").textContent = r.msg; return; }
     $("intro").classList.add("hidden"); $("main").classList.remove("hidden");

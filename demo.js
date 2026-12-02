@@ -4,7 +4,7 @@
 (() => {
   "use strict";
   const U = StretchUI, $ = U.$, S = StretchCore;
-  const DEMO = { SECONDS: 45, READY_S: 6, MOVE: "overhead_reach" };
+  const DEMO = { SECONDS: 45, READY_S: 4, MOVE: "overhead_reach" }; // READY_S: hold still after the explanation
 
   // ---------------- laptop: QR + guide ----------------
   const Q = new URLSearchParams(location.search);
@@ -35,10 +35,11 @@
   if (!window.isSecureContext && !U.SIM) $("introWarn").textContent = "This page isn't on HTTPS: motion sensors will be blocked. Use the GitHub Pages address.";
   if (U.SIM) $("enable").textContent = "Start (SIM mode, synthetic motion)";
   $("enable").addEventListener("click", async () => {
+    U.unlockSpeech(); // must happen in the tap itself, before any await (iPhone)
     const r = await U.enableSensors();
     if (!r.ok) { $("introWarn").textContent = r.msg; return; }
     $("intro").classList.add("hidden"); $("ready").classList.remove("hidden");
-    U.say("Ready when you are.");
+    U.say("Sensors are on. Tap start when you're ready.");
     setInterval(() => ($("sensorInfo").innerHTML = U.sensorStatus()), 1000);
   });
 
@@ -55,8 +56,20 @@
   $("stop").addEventListener("click", () => { stopReq = true; });
   $("again").addEventListener("click", () => { $("summary").classList.add("hidden"); $("start").click(); });
 
+  // Spoken (and shown) before every round, about 10 seconds
+  const INTRO = [
+    "Here's how it works.",
+    "Sit tall, with the phone in your right hand, and your arm resting down by your side.",
+    "When I say go, raise your arm out to the side, and all the way up over your head, slowly.",
+    "Then lower it slowly, and repeat.",
+    "I'll tell you if you go too fast, or not high enough.",
+  ];
+
   $("start").addEventListener("click", async () => {
     if (running) return;
+    U.unlockSpeech();
+    // start talking right away, inside the tap (iPhone only allows speech that starts from a tap)
+    const intro = U.say(INTRO.join(" "));
     running = true; stopReq = false;
     const coach = new ReachCoach.Coach({ targets: targets || undefined,
       onCue: (text, kind) => { U.say(text); $("lCue").textContent = text; $("lCue").className = "cue " + kind; },
@@ -66,7 +79,9 @@
     $("lTgt").style.left = Math.min(100, (C.TARGET_PEAK / 180) * 100) + "%";
     $("live").classList.remove("hidden"); $("summary").classList.add("hidden");
     const stopGuide = StickFigure.guide($("liveGuide"), DEMO.MOVE);
-    $("lCount").textContent = "0"; $("lBar").style.width = "0%"; $("lMeter").style.width = "0%";
+    $("lCount").textContent = ""; $("lBar").style.width = "0%"; $("lMeter").style.width = "0%";
+    $("lPhase").textContent = "how it works"; $("lCue").className = "cue info explain";
+    $("lCue").innerHTML = INTRO.slice(1).map((l) => `<div>${l}</div>`).join("");
 
     let mode = "ready";
     const onSample = (g, r, t) => { if (mode === "ready") { coach.calibrate(g); coach.push(g, t); } else if (mode === "go") coach.push(g, t); };
@@ -74,8 +89,11 @@
     if (U.SIM) simFeed(onSample);
     try { if ("wakeLock" in navigator) await navigator.wakeLock.request("screen"); } catch {}
 
-    // get-ready: arm resting by your side, hold still -> start position
-    U.say("Sit tall. Phone in your right hand, arm resting down by your side. Hold still.");
+    // explanation first (wait for it to finish, at most about 16 s), then hold still -> start position
+    const t0i = performance.now();
+    await Promise.race([intro, sleep(16000)]);
+    if (performance.now() - t0i < 5000) await sleep(5000 - (performance.now() - t0i)); // give people time to read if speech is off
+    if (!stopReq) U.say("Arm down by your side. Hold still.");
     $("lCue").className = "cue info";
     for (let k = DEMO.READY_S; k > 0; k--) {
       if (stopReq) break;
@@ -87,7 +105,7 @@
     if (!stopReq) {
       coach.finishCalibration();
       mode = "go"; U.startCapture(); U.beep(990, 300);
-      U.say("Go. Raise your arm out to the side, slowly, all the way up.");
+      U.say("Go! Out to the side, and up, slowly.");
       $("lCount").textContent = "0"; $("lCue").textContent = "Raise your arm out to the side, slowly"; $("lCue").className = "cue info";
       const t0 = performance.now(), dur = DEMO.SECONDS * 1000;
       while (performance.now() - t0 < dur && !stopReq) {

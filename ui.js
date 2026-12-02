@@ -86,7 +86,43 @@
   }
 
   // Spoken cue (so you don't have to look at the screen). Unlocked on iPhone by the first call from a tap.
-  function say(text) { try { const u = new SpeechSynthesisUtterance(text); u.rate = 1.05; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {} }
+  // iPhone Safari only lets a page talk if the first utterance is started straight from a tap (no await before it).
+  // So every Start/Enable button calls unlockSpeech() first thing. Also: cancel() immediately followed by speak()
+  // gets dropped on Safari, so an interruption waits a moment before speaking.
+  const SYN = typeof speechSynthesis !== "undefined" ? speechSynthesis : null;
+  let voice = null, unlocked = false, speakTimer = null, busy = false; // busy: one of OUR lines is playing (not the silent unlock)
+  function pickVoice() {
+    if (!SYN) return; const vs = SYN.getVoices() || [];
+    voice = vs.find((v) => /^en[-_](IN|GB|US|AU)/i.test(v.lang) && v.localService) || vs.find((v) => /^en/i.test(v.lang)) || null;
+  }
+  if (SYN) { pickVoice(); try { SYN.addEventListener("voiceschanged", pickVoice); } catch {} }
+  function unlockSpeech() {
+    if (!SYN || unlocked) return;
+    try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; SYN.speak(u); unlocked = true; } catch {}
+  }
+  // Speak text. Returns a promise that resolves when it has finished (or after a time estimate if speech isn't available),
+  // so a page can wait for an explanation to end. interrupt=false waits behind whatever is already being said.
+  function say(text, { interrupt = true, rate = 1.0 } = {}) {
+    const est = Math.max(1200, text.split(/\s+/).length * 380 / rate) + 400;
+    if (!SYN) return new Promise((r) => setTimeout(r, est));
+    return new Promise((resolve) => {
+      let done = false; const fin = () => { if (!done) { done = true; resolve(); } };
+      const go = () => {
+        try {
+          const u = new SpeechSynthesisUtterance(text); u.rate = rate; u.lang = (voice && voice.lang) || "en-US"; if (voice) u.voice = voice;
+          u.onstart = () => { busy = true; };
+          u.onend = () => { busy = false; fin(); }; u.onerror = () => { busy = false; fin(); };
+          try { SYN.resume(); } catch {}
+          SYN.speak(u);
+        } catch { fin(); }
+        setTimeout(fin, est + 3000); // never hang if onend doesn't fire
+      };
+      clearTimeout(speakTimer);
+      // only interrupt a real line that's playing; otherwise speak right now (so a line started from a tap stays in the tap)
+      if (interrupt && busy) { try { SYN.cancel(); } catch {} busy = false; speakTimer = setTimeout(go, 120); }
+      else go();
+    });
+  }
 
   // ---------- countdown + recording, in the full-screen overlay ----------
   // Needs the overlay markup (#overlay #ovTop #ovPrompt #ovHint #ovCount #ovBar #ovStop). Resolves to a recording or null.
@@ -152,5 +188,5 @@
   const pack = (list, extra = {}) => ({ app: "stretch-sense", version: 1, exported: new Date().toISOString(), ...extra, config: CFG, recordings: list });
   const fmt = (x, d = 0) => (x == null || !isFinite(x) ? "–" : x.toFixed(d));
 
-  root.StretchUI = { $, onSample, startCapture, stopCapture, uploadUrl, say, isPhone: () => matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 820, SIM, FAST, store, loadRepoRefs, enableSensors, sensorStatus, beep, bindOverlay, record, plot, download, stamp, pack, fmt };
+  root.StretchUI = { $, unlockSpeech, onSample, startCapture, stopCapture, uploadUrl, say, isPhone: () => matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 820, SIM, FAST, store, loadRepoRefs, enableSensors, sensorStatus, beep, bindOverlay, record, plot, download, stamp, pack, fmt };
 })(typeof self !== "undefined" ? self : this);
