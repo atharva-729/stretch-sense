@@ -49,17 +49,17 @@
   //   lift  = up/down speed: linear acceleration along gravity, integrated, slow drift removed (m/s). One peak per stand-up.
   // minPeriod: shortest believable time between two reps (s). startsLow: the move starts at its low point (see mainSignal). expect: used only until references exist.
   const MOVES = [
-    { id: "overhead_reach", name: "Overhead reach", grip: "Right hand", how: "Arm from your side to overhead and back, slowly",
+    { id: "overhead_reach", name: "Overhead reach", grip: "Phone in your right hand", how: "Arm from your side to overhead and back, slowly",
       signal: "tilt", minPeriod: 1.5, startsLow: true, expect: { range: 150, period: 4 } },
     { id: "elbow_circles", name: "Elbow circles", grip: "Phone in your right hand, fingertips on your shoulders", how: "Fingertips on your shoulders: draw big slow circles with your elbows",
       signal: "tilt", minPeriod: 0.8, expect: { range: 60, period: 2.5 } },
-    { id: "torso_twist", name: "Torso twist", grip: "Both hands, phone at chest", how: "Twist left and right",
+    { id: "torso_twist", name: "Torso twist", grip: "Phone in your right hand, at your chest (left hand on top of it)", how: "Twist left and right",
       signal: "twist", minPeriod: 1.0, expect: { range: 70, period: 3 } },
-    { id: "side_bend", name: "Side bend", grip: "Right arm overhead holding the phone", how: "Bend to the left and right",
+    { id: "side_bend", name: "Side bend", grip: "Phone in your right hand, right arm overhead", how: "Bend to the left and right",
       signal: "tilt", minPeriod: 1.2, expect: { range: 50, period: 4 } },
-    { id: "arm_circles", name: "Arm circles", grip: "Right hand, arm straight", how: "Big arm circles",
+    { id: "arm_circles", name: "Arm circles", grip: "Phone in your right hand, arm straight", how: "Big arm circles",
       signal: "tilt", minPeriod: 0.5, expect: { range: 150, period: 1.5 } },
-    { id: "stand_up", name: "Stand up and sit down", grip: "Right hand", how: "Stand up from the chair and sit back down, again and again",
+    { id: "stand_up", name: "Stand up and sit down", grip: "Phone in your right hand", how: "Stand up from the chair and sit back down, again and again",
       signal: "lift", minPeriod: 2, expect: { range: 1.2, period: 4 } },
   ];
   const MOVE = Object.fromEntries(MOVES.map((m) => [m.id, m]));

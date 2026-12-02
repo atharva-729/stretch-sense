@@ -1,31 +1,41 @@
 # Stretch Sense: detecting and scoring stretches from phone motion only
 
-## ▶ Start here: open it on the laptop
+## ▶ Start here
 
 <img src="qr.svg" width="160" alt="QR code for the Stretch Sense site">
 
-**https://atharva-729.github.io/stretch-sense/**
+**https://atharva-729.github.io/stretch-sense/** is the **seated demo**: one exercise with a live voice coach.
 
-The same address looks different on a laptop and on a phone. The laptop has no motion sensors, so it's the room screen.
+- **On a laptop** it shows a QR to scan and the guide video.
+- **On a phone:** Enable sensors → Start. You sit with your arm resting by your side (that's the start position), then do 45 s of seated overhead reaches. The phone talks to you as you go: *slower*, *lower it more slowly*, *reach higher*, *keep your arm out to the side*, *you can go a little quicker*, *good*. At the end you get a score and a table of each rep (how high, seconds up, seconds down, what the coach said).
+- 📱 **The phone stays in your right hand the whole time**, in every exercise. The pages say so everywhere.
 
-**Laptop**
-| Tab | What it's for |
-|---|---|
-| **Room** | Put this on the big screen. It shows the QR people scan to join the routine, and stick-figure animations of every move. |
-| **Trainer** | A separate QR for the trainer's phone, the routine settings (seconds per move, sets, which moves), who's doing what right now, and the **leaderboard**. |
+**https://atharva-729.github.io/stretch-sense/old-routine/** is the full routine from before: six moves, rooms, a trainer QR and the leaderboard. Old links (`lab.html`, `trainer.html`, `routine.html`) open it.
 
-**Phone**
-- **Scanned the Room QR:** type your name, see the moves once (first-time walkthrough with short videos, with a skip), then Start routine. A voice says each move, and its video plays during the get-ready. Your score on the phone is **how well you did against the trainer's takes**.
-- **Scanned the Trainer QR:** record each move 3 times. Kept takes go to the room straight away, and the routine settings can be changed here too.
-- **Opened the address directly:** every tab (Routine, Try a move, Trainer, Data), on its own without a room. This is for testing the scorer.
+### Seated exercises that work with the phone in the right hand
 
-**Leaderboard points** = seconds moved × how well (the phone's score ÷ 100), added up over every move a person has done in that room. Doing more and doing it well both count. **New room** on the laptop starts an empty leaderboard.
+| Exercise | What the phone sees | For a demo? |
+|---|---|---|
+| **Overhead reach** (right arm from your side, out and up overhead, back down) | A large, slow tilt of about 150°. The clearest signal, so speed, height and drift can all be coached | **Yes: this is the demo** |
+| Side bend (right arm overhead, lean left and right) | Tilt back and forth | Yes |
+| Arm circles (right arm out to the side) | A strong repeating tilt | Yes |
+| Elbow circles (right hand holding the phone at your right shoulder) | A cone-shaped tilt | Probably |
+| Torso twist (phone held at your chest with the right hand) | Rotation about the vertical axis (gyro); gravity barely changes | Probably |
+| Forward reach (arm straight in front, up overhead) | A large tilt, like the overhead reach | Yes |
+| Neck rolls, shoulder shrugs, wrist circles | The phone in your hand barely moves | No |
 
-Rooms use a free public message relay (HiveMQ, the same approach as desk-band). There's no server of our own. What goes through it: names, scores and the trainer's reference summaries, never raw motion. Use first names or nicknames.
+### How the coach works (`coach.js`)
 
-The version label at the bottom of the page (currently **v12**) shows which version you have. Old links (`lab.html`, `trainer.html`, `routine.html`) open the matching phone tab.
+All from gravity as the phone sees it, so it works the same on iPhone and Android:
+- **Height** is the angle the arm has turned from the start position captured during the get-ready.
+- **Speed** is how fast that angle changes.
+- **Drift** is how far the arm leaves the side plane, forward or back. The plane is learned from the first good rep.
 
-## How to use it
+A rep runs rest → up → top → down → rest. At the end of each rep you get one cue, in this order of priority: reach higher, slower on the way up, lower it more slowly, a little quicker, keep it out to the side, otherwise praise (on every other good rep). Two cues interrupt as they happen: moving too fast (*slower* / *lower slowly*) and drifting forward or back. The targets come from the trainer's overhead-reach takes when there are any (height, and seconds up and down); otherwise 150° high, 2.5 s up and 2.5 s down. Every threshold is in `COACH` at the top of `coach.js`.
+
+The phone can't tell "forward" from "back" on its own without knowing exactly how it's held, so the drift cue says *keep your arm out to the side, not forward or back*. "Too far back" is caught as drift.
+
+## The full routine (old-routine/)
 
 On a phone: tap **Enable sensors** once, then use the tabs. (A phone that joined a room sees only Routine and Try a move. The trainer's phone sees Trainer, Routine and Data.)
 
@@ -93,11 +103,12 @@ All weights and thresholds are in `CONFIG` at the top of [`stretch-core.js`](str
 
 | File | What |
 |---|---|
-| `index.html` + `app.js` | The whole app on one page. Phone: Routine, Try a move, Trainer and Data tabs |
+| `index.html` + `demo.js` + `coach.js` | The seated demo (main page): one exercise with a live voice coach |
+| `old-routine/index.html` + `app.js` | The full routine on one page. Phone: Routine, Try a move, Trainer and Data tabs |
 | `laptop.js` | The laptop screen: Room tab (join QR, stick figures) and Trainer tab (trainer QR, settings, live progress, leaderboard) |
 | `figures.js` | Move guides: short videos for overhead reach, elbow circles, side bend and arm circles (`media/moves/`, see `CREDITS.md`); stick figures drawn in code for torso twist and stand up |
 | `room.js`, `relay.js` | Rooms over a public MQTT relay (relay copied from desk-band, plus retained messages) |
-| `lab.html`, `trainer.html`, `routine.html` | Redirects to the matching tab (old links and QR codes keep working) |
+| `lab.html`, `trainer.html`, `routine.html` | Redirects to the matching tab of the old routine |
 | `ui.js` | Shared helpers: sensors, countdown recorder, beeps, plots, storage, export |
 | `stretch-core.js` | Preprocessing, reps, DTW and scoring. Pure functions with one `CONFIG` block |
 | `phone.css` | Styling |

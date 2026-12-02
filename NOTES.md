@@ -53,3 +53,9 @@ The person building the lab isn't a fitness expert, so the references are record
 - The shoulder roll the routine needs is really **elbow circles**: fingertips on your shoulders, elbows drawing big circles, phone in the right hand. `shoulder_roll_chest` was replaced by `elbow_circles` (tilt signal, expected about 60° per circle, about 2.5 s per circle until a trainer records it).
 - The old `shoulder_roll_chest` takes in `references/trainer-1.json` no longer match any move, so they're ignored. **Elbow circles has no trainer takes yet.** Until the trainer records it (Trainer QR → Elbow circles × 3), it's scored on range and rhythm against those expected values only.
 - Guide videos were relabelled: the both-arms clip is now **arm circles**, overhead reach briefly used a GIF from a commercial fitness app (not licensed for reuse), replaced the same day by a Pexels clip of the same motion, and elbow circles uses a new Pexels clip (see `CREDITS.md`).
+
+## Seated demo with a live coach (v13)
+
+- For the next demo the brief is one exercise, done seated, phone in the right hand. The main page is now that demo (seated overhead reach, 45 s). The previous app moved to `old-routine/`; shared code stays at the root and the old page loads it with `window.STRETCH_BASE = "../"`.
+- Live feedback (`coach.js`) runs on every motion event: rep state machine, speed, height, and drift from the side plane, with spoken cues through speech synthesis. It's rate-limited to one cue every 2.5 s, except that corrections at the end of a rep always get through.
+- "Phone in your RIGHT hand" is now on every screen and in every move's grip text.

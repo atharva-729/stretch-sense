@@ -25,7 +25,7 @@
       for (const m of S.MOVES) for (let k = 1; k <= 3; k++) out.push({ ...root.Synth.make(m.id, "good", 100 + k), kind: "reference", id: `simref-${m.id}-${k}`, repo: true });
       return { refs: out, text: "SIM mode: synthetic references (not real data)." };
     }
-    const { files, recs } = await S.loadReferenceFiles();
+    const { files, recs } = await S.loadReferenceFiles(root.STRETCH_BASE || "");
     const refs = recs.map((r) => ({ ...r, repo: true }));
     return { refs, files, text: refs.length ? `${refs.length} takes shipped with the site (${files.map((f) => f.name).join(", ")}), plus any saved on this phone.` : "None shipped with the site yet: using references saved on this phone." };
   }
@@ -37,6 +37,11 @@
   }
 
   // ---------- sensors ----------
+  const listeners = [];   // live sample callbacks (the seated demo's coach): fn(gravityReading[3], rotationRate[3] | null, tMs)
+  const onSample = (fn) => { listeners.push(fn); return () => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); }; };
+  // start/stop recording raw rows outside the overlay recorder (the demo records while it coaches)
+  const startCapture = () => { buf = []; };
+  const stopCapture = () => { const b = buf || []; buf = null; return b; };
   let buf = null, lastOri = [null, null, null], evCount = 0, evT0 = 0, lastG = null, hasLin = null, hasRot = null, audio = null;
   async function enableSensors() {
     let oriOK = typeof DeviceOrientationEvent !== "undefined", motOK = typeof DeviceMotionEvent !== "undefined";
@@ -55,6 +60,7 @@
     const a = e.acceleration, r = e.rotationRate;
     evCount++; lastG = [g.x, g.y, g.z];
     hasLin = !!(a && a.x != null); hasRot = !!(r && r.alpha != null);
+    for (const fn of listeners) { try { fn([g.x, g.y, g.z], r ? [r.beta, r.gamma, r.alpha] : null, performance.now()); } catch (err) { console.error(err); } }
     if (!buf) return;
     const R3 = (v) => (v == null ? null : Math.round(v * 1000) / 1000);
     buf.push([Math.round(performance.now() * 10) / 10, R3(g.x), R3(g.y), R3(g.z),
@@ -146,5 +152,5 @@
   const pack = (list, extra = {}) => ({ app: "stretch-sense", version: 1, exported: new Date().toISOString(), ...extra, config: CFG, recordings: list });
   const fmt = (x, d = 0) => (x == null || !isFinite(x) ? "–" : x.toFixed(d));
 
-  root.StretchUI = { $, uploadUrl, say, isPhone: () => matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 820, SIM, FAST, store, loadRepoRefs, enableSensors, sensorStatus, beep, bindOverlay, record, plot, download, stamp, pack, fmt };
+  root.StretchUI = { $, onSample, startCapture, stopCapture, uploadUrl, say, isPhone: () => matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 820, SIM, FAST, store, loadRepoRefs, enableSensors, sensorStatus, beep, bindOverlay, record, plot, download, stamp, pack, fmt };
 })(typeof self !== "undefined" ? self : this);

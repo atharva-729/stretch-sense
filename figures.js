@@ -106,7 +106,7 @@
       const v = document.createElement("video");
       v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true;
       v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("preload", "auto");
-      v.src = VIDEO[move]; box.appendChild(v);
+      v.src = (root.STRETCH_BASE || "") + VIDEO[move]; box.appendChild(v);
       const p = v.play(); if (p && p.catch) p.catch(() => {});
       return () => { try { v.pause(); } catch {} box.innerHTML = ""; };
     }
