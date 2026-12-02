@@ -7,7 +7,7 @@
 **https://atharva-729.github.io/stretch-sense/** is the **seated demo**: one exercise with a live voice coach.
 
 - **On a laptop** it shows a QR to scan and the guide video.
-- **On a phone:** Enable sensors → Start. First about 10 s of spoken explanation, then "arm down by your side, hold still" (that's the start position), then **10 seated overhead reaches**. Every rep is counted out loud with one tip: *too fast*, *a bit slow*, *not vertical enough*, *not even horizontal*, *keep your arm out to the side*, or praise. On screen, a seated figure's arm follows your phone live, with a dashed target line. If the phone doesn't move (say it's left on the desk), the coach says so, and no movement means no reps and a score of 0. At the end you get a plain-language summary ("8 of 10 went all the way up, 2 were too fast on the way down"), a score against the trainer's movement, and a daily log with a streak.
+- **On a phone:** Enable sensors → Start. First about 10 s of spoken explanation, then two holds so it learns your arm: "arm down by your side, hold still" and "arm straight up, hold it". Every rep is then measured between those two, so it works however the phone is held. Then **10 seated overhead reaches**. Every rep is counted out loud with one tip: *too fast*, *a bit slow*, *not all the way up*, *not even shoulder height*, or praise. On screen, a seated figure's arm follows your phone live, with a dashed target line. If the phone doesn't move (say it's left on the desk), the coach says so, and no movement means no reps and a score of 0. At the end you get a plain-language summary ("8 of 10 went all the way up, 2 were too fast on the way down"), a score out of 100 (60 for height, 40 for a steady speed, with the speed targets taken from the trainer's reach), and a daily log with a streak.
 - 📱 **The phone stays in your right hand the whole time**, in every exercise. The pages say so everywhere.
 
 **https://atharva-729.github.io/stretch-sense/old-routine/** is the full routine from before: six moves, rooms, a trainer QR and the leaderboard. Old links (`lab.html`, `trainer.html`, `routine.html`) open it.
@@ -33,7 +33,7 @@ All from gravity as the phone sees it, so it works the same on iPhone and Androi
 
 A rep runs rest → up → top → down → rest. At the end of each rep you get one cue, in this order of priority: reach higher, slower on the way up, lower it more slowly, a little quicker, keep it out to the side, otherwise praise (on every other good rep). Two cues interrupt as they happen: moving too fast (*slower* / *lower slowly*) and drifting forward or back. The targets come from the trainer's overhead-reach takes when there are any (height, and seconds up and down); otherwise 150° high, 2.5 s up and 2.5 s down. Every threshold is in `COACH` at the top of `coach.js`.
 
-The phone can't tell "forward" from "back" on its own without knowing exactly how it's held, so the drift cue says *keep your arm out to the side, not forward or back*. "Too far back" is caught as drift.
+Forward/back drift is **not** coached any more: gravity alone can't tell an arm out to the side from an arm out in front, so the old drift cue fired at the wrong times.
 
 ## The full routine (old-routine/)
 
@@ -70,7 +70,7 @@ The app records each stretch from the phone's motion sensors, shows what the sig
 
 ## Moves
 
-The default grip is the phone in the **right hand, screen facing you, held like you're reading it**. A move that needs a different grip says so in its grip text.
+The default grip is the phone **held firmly in the right hand, arm and wrist straight**. Don't hold it "screen facing you": then a full overhead reach turns the phone only about 90°, so it reads as shoulder height. The seated demo copes with any grip anyway, because it first asks for two holds (arm down, arm straight up) and measures every rep between those two (see `coach.js`). A move that needs a different grip says so in its grip text.
 
 | id | Move | Phone | Main signal |
 |---|---|---|---|

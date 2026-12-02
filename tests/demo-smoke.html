@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Stretch Sense demo smoke test</title></head>
+<body><pre id="out">running…</pre>
+<iframe id="f" style="width:420px;height:800px"></iframe>
+<script>
+// End-to-end run of the real page (index.html) in SIM mode: Enable -> Start -> explanation -> arm down -> arm up ->
+// 10 reps -> summary. ?grip=facing simulates the phone held "screen facing you".
+// Run: chrome --headless=new --allow-file-access-from-files --virtual-time-budget=400000 --dump-dom "tests/demo-smoke.html?grip=facing"
+(async () => {
+  const grip = new URLSearchParams(location.search).get("grip") || "1";
+  const f = document.getElementById("f"), out = document.getElementById("out"), phases = [];
+  f.src = `../index.html?phone&sim=${grip}`;
+  await new Promise((r) => (f.onload = r));
+  const d = f.contentDocument, $ = (id) => d.getElementById(id), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  $("enable").click(); await sleep(1500);
+  $("start").click();
+  const t0 = performance.now(); let last = "";
+  while (performance.now() - t0 < 240000 && $("summary").classList.contains("hidden")) {
+    const p = $("lPhase").textContent + " | " + $("lCue").textContent.slice(0, 60);
+    if (p !== last) { phases.push(`${((performance.now() - t0) / 1000).toFixed(1).padStart(6)}s  ${p}`); last = p; }
+    await sleep(100);
+  }
+  const ok = !$("summary").classList.contains("hidden");
+  out.textContent = [`grip: ${grip}`, ...phases.filter((x, i) => i < 40), "",
+    ok ? `SUMMARY score ${$("sScore").textContent}\n${$("sHow").textContent}\n${$("sPlain").innerText}\n${$("sReps").innerText}` : "NO SUMMARY (timed out)"].join("\n");
+})();
+</script></body></html>

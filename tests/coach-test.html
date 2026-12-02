@@ -1,0 +1,94 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Stretch Sense coach test</title></head>
+<body><pre id="out">running…</pre>
+<script src="../coach.js"></script>
+<script>
+// Offline check of the live coach (coach.js) on SIMULATED arm movements, through the same steps as the page:
+// arm down + hold -> arm up + hold -> lower -> 10 reps. Different grips (rigid, odd angle, wrist twisting, screen facing
+// you), half reaches, rushed reps, a phone left on the desk.
+// Run: chrome --headless=new --dump-dom tests/coach-test.html
+(() => {
+  const lines = [], fails = [], log = (s) => lines.push(s), RAD = Math.PI / 180;
+  function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const gauss = (r) => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
+  // 3x3 rotations (world: x = your right, y = up, z = in front of you)
+  const Rx = (a) => [[1, 0, 0], [0, Math.cos(a), -Math.sin(a)], [0, Math.sin(a), Math.cos(a)]];
+  const Ry = (a) => [[Math.cos(a), 0, Math.sin(a)], [0, 1, 0], [-Math.sin(a), 0, Math.cos(a)]];
+  const Rz = (a) => [[Math.cos(a), -Math.sin(a), 0], [Math.sin(a), Math.cos(a), 0], [0, 0, 1]];
+  const mul = (A, B) => A.map((r) => [0, 1, 2].map((j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
+  const T = (A) => [0, 1, 2].map((i) => [0, 1, 2].map((j) => A[j][i]));
+  const app = (A, v) => A.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+
+  // grip(θ) -> the phone's orientation (phone axes -> world) for arm angle θ (0 down by your side, 180 straight up)
+  const GRIPS = {
+    rigid: (th) => Rz(th * RAD),                                                       // phone along the arm, wrist locked
+    odd: (th) => mul(Rz(th * RAD), mul(Rx(35 * RAD), Ry(50 * RAD))),                   // held at an odd angle, still locked
+    twist: (th) => mul(Rz(th * RAD), mul(Ry((60 * th / 180) * RAD), Rx(20 * RAD))),     // forearm turns while the arm rises
+    // screen facing you: the phone stays upright until the arm is out to the side, then tips back to lie face-down overhead
+    facing: (th) => mul(Rx(-Math.max(0, Math.min(90, th - 90)) * RAD), Ry(10 * RAD)),
+    desk: () => Rx(-90 * RAD),                                                         // lying on the desk, never moves
+  };
+  const ease = (p) => (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, p)))) / 2;
+
+  // One session: returns the coach after the reps. sc = { grip, peak, up, down, reps, top (do the arm-up step), seed }
+  function session(sc) {
+    const r = rng(sc.seed || 1), hz = 60, grip = GRIPS[sc.grip];
+    const reps = [];
+    const coach = new ReachCoach.Coach({ targets: sc.targets, onRep: (rep) => reps.push(rep) });
+    let t = 0; const g = (th) => { const v = app(T(grip(th)), [0, 9.81, 0]); return v.map((x) => (sc.flip ? -x : x) + 0.15 * gauss(r)); };
+    const feed = (th, calib) => { const s = g(th); if (calib) coach.calibrate(s, t); coach.push(s, t); t += 1000 / hz * (0.9 + 0.2 * r()); };
+    // 1. arm down, hold still 4 s
+    for (let k = 0; k < 4 * hz; k++) feed(0, true);
+    const still = coach.finishCalibration();
+    // 2. arm up and hold (raise 2 s, then hold until the coach is happy, at most 8 s)
+    let span = null, waited = 0;
+    if (sc.top) {
+      coach.counting = false;
+      for (let k = 0; k < 2 * hz; k++) feed(sc.topAt * ease(k / (2 * hz)), true);
+      for (; waited < 8 * hz; waited++) { feed(sc.topAt, true); if (coach.topProbe().ready) break; }
+      span = coach.topProbe().ready ? coach.finishTop() : null;
+      coach.startCounting();
+      for (let k = 0; k < 2 * hz; k++) feed(sc.topAt * (1 - ease(k / (2 * hz))), false); // lower the arm
+    } else coach.startCounting();
+    // 3. reps
+    for (let n = 0; n < sc.reps; n++) {
+      for (let k = 0; k < 0.6 * hz; k++) feed(0);
+      for (let k = 0; k < sc.up * hz; k++) feed(sc.peak * ease(k / (sc.up * hz)));
+      for (let k = 0; k < (sc.hold || 0.3) * hz; k++) feed(sc.peak);
+      for (let k = 0; k < sc.down * hz; k++) feed(sc.peak * (1 - ease(k / (sc.down * hz))));
+    }
+    for (let k = 0; k < hz; k++) feed(0);
+    return { coach, reps, still, span, holdS: waited / hz, score: coach.score(10) };
+  }
+
+  const base = { peak: 175, topAt: 175, up: 3, down: 3, reps: 10, top: true };
+  const SC = [
+    ["rigid grip, full reach", { ...base, grip: "rigid" }, (x) => x.reps.length === 10 && x.full === 10 && x.good >= 9 && x.score >= 85],
+    ["odd grip, full reach", { ...base, grip: "odd" }, (x) => x.reps.length === 10 && x.full === 10 && x.good >= 9 && x.score >= 85],
+    ["wrist twisting, full reach", { ...base, grip: "twist" }, (x) => x.reps.length === 10 && x.full === 10 && x.good >= 9 && x.score >= 85],
+    ["screen facing you, full reach (demo case)", { ...base, grip: "facing" }, (x) => x.reps.length === 10 && x.full === 10 && x.fast === 0 && x.score >= 85],
+    ["screen facing you, only to shoulder height", { ...base, grip: "facing", peak: 95 }, (x) => x.full === 0 && x.score < 60],
+    ["held arm up low (120°), then full reps", { ...base, grip: "twist", topAt: 120 }, (x) => x.reps.length === 10 && x.full === 10],
+    ["rigid grip, slow (9 s each way)", { ...base, grip: "rigid", up: 9, down: 9 }, (x) => x.reps.length === 10 && x.reps.every((q) => q.slow)],
+    ["rigid grip, 3 s pause at the top", { ...base, grip: "odd", hold: 3 }, (x) => x.reps.length === 10 && x.good === 10],
+    ["Android-style flipped gravity", { ...base, grip: "twist", flip: true }, (x) => x.reps.length === 10 && x.full === 10 && x.good >= 9],
+    ["rigid grip, only to shoulder height", { ...base, grip: "rigid", peak: 95 }, (x) => x.reps.length === 10 && x.full === 0 && x.score < 75],
+    ["rigid grip, 3/4 reach", { ...base, grip: "odd", peak: 120 }, (x) => x.reps.length === 10 && x.full === 0],
+    ["rigid grip, rushed (0.7 s each way)", { ...base, grip: "twist", up: 0.7, down: 0.7 }, (x) => x.reps.length === 10 && x.fast === 10 && x.score < 85],
+    ["phone left on the desk", { ...base, grip: "desk" }, (x) => x.reps.length === 0 && x.span == null && x.score === 0],
+    ["no arm-up step, rigid grip (old flow)", { ...base, grip: "rigid", top: false }, (x) => x.reps.length === 10 && x.full === 10],
+    ["no arm-up step, screen facing you (the bug)", { ...base, grip: "facing", top: false }, (x) => x.full === 0, true],
+  ];
+  log("scenario                                        | arm-up step        | reps | full | fast | good | score | peaks");
+  for (const [name, sc, ok, isBug] of SC) {
+    const s = session({ seed: 7, ...sc });
+    const x = { reps: s.reps, span: s.span, score: s.score, full: s.reps.filter((q) => q.full).length,
+      fast: s.reps.filter((q) => q.fastUp || q.fastDown).length, good: s.reps.filter((q) => q.kind === "good").length };
+    const top = sc.top ? (s.span == null ? `not found (${s.holdS.toFixed(1)}s)` : `${s.span.toFixed(0)}° in ${s.holdS.toFixed(1)}s`) : "skipped";
+    log(`${name.padEnd(47)} | ${top.padEnd(18)} | ${String(x.reps.length).padStart(4)} | ${String(x.full).padStart(4)} | ${String(x.fast).padStart(4)} | ${String(x.good).padStart(4)} | ${String(x.score).padStart(5)} | ${s.reps.slice(0, 4).map((q) => q.peak).join(",")} | ${s.reps[0] ? s.reps[0].cue : "-"}${isBug ? "   <- expected: shows the bug" : ""}`);
+    if (!ok(x)) fails.push(name);
+  }
+  log(fails.length ? "FAILS (" + fails.length + "):\n  " + fails.join("\n  ") : "ALL PASS");
+  document.getElementById("out").textContent = lines.join("\n");
+})();
+</script></body></html>
